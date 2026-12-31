@@ -70,5 +70,5 @@ recalculates both ratios and the tables. The earlier [profile comparison](result
 answers a separate question and is excluded from these statistics.
 
 Keep this as a regression test. The [dispatch evaluation](dispatch.md)
-now covers linked records and stopping on repeated destinations. Keep any upstream study
-separate and subject to its own approval.
+now covers linked records and stopping on repeated destinations. Keep
+any upstream study separate and subject to its own approval.

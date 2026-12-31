@@ -29,7 +29,11 @@ class Benchmark(unittest.TestCase):
         self.assertEqual(row["body_bytes"], row["recorded_bytes"])
         self.assertEqual(row["session_count"], 2)
         self.assertGreater(row["worker_cpu_ms"], 0)
-        self.assertEqual(len(row["transitions"]), 2)
+        route = ["/login", "/admin/", "/admin/users/1", "/logout"]
+        self.assertEqual(
+            row["transitions"], [[list(p) for p in zip(route, route[1:])]] * 2
+        )
+        self.assertEqual(row["login_churn"], {"created": 2})
         self.assertIn(row["peak_connections"], (1, 2))
         self.assertEqual(row["unassigned"], 2)
         self.assertEqual(row["consistency_failures"], 0)

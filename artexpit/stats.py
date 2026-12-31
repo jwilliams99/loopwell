@@ -51,6 +51,24 @@ def generate_server_keys(state_dir: Path) -> None:
     os.chmod(keys, 0o600)
 
 
+def open_recorder(
+    state: Path, operator_public: Path, segment_bytes: int, segments: int
+) -> "Recorder":
+    """Check the signing identity and retained chain before accepting traffic."""
+    operator = load_public_key(operator_public)
+    generate_server_keys(state)
+    recorder = Recorder(
+        operator,
+        state / "server-key.pem",
+        state / "records.jsonl",
+        segment_bytes,
+        segments,
+    )
+    if recorder.server_key[:2] != load_public_key(state / "server-pub.pem"):
+        raise ValueError("restore the matching server signing key pair")
+    return recorder
+
+
 def record_files(path: Path):
     """Closed segments named by final sequence number, then the active log."""
     yield from sorted(path.parent.glob(path.name + "." + "[0-9]" * 20))

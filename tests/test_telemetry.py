@@ -1,5 +1,6 @@
 """Measure HTTP events through the real recorder and offline tools."""
 
+import errno
 import io
 import json
 import subprocess
@@ -95,6 +96,75 @@ class TestTelemetry(unittest.TestCase):
         self.response_headers, _, data = connection.output.partition(b"\r\n\r\n")
         return data
 
+    def test_enospc_suspends_http_and_resumes_only_after_acknowledgement(self):
+        self.request("/health")
+        saved = self.records.read_bytes()
+        with (
+            patch.object(
+                self.recorder, "_append", side_effect=OSError(errno.ENOSPC, "full")
+            ),
+            redirect_stderr(io.StringIO()) as log,
+        ):
+            self.request("/health")
+            self.request("/health")
+        self.assertIn(b" 503 ", self.response_headers)
+        self.assertIn("Check storage", log.getvalue())
+        self.assertEqual(self.records.read_bytes(), saved)
+        self.assertTrue(self.recorder.fault.exists())
+        args = (self.recorder.operator_pub, self.keys / "server", self.records)
+        with self.assertRaisesRegex(OSError, "acknowledge"):
+            stats.Recorder(*args)
+        self.recorder.fault.rename(self.records.parent / "acknowledged")
+        server.TarpitHandler.recorder = stats.Recorder(*args)
+        self.request("/health")
+        self.assertIn(b" 200 ", self.response_headers)
+        self.assertEqual(len(self.report()[0]), 2)
+
+    def test_login_secrets_absent_from_state_exports_logs_and_verified_events(self):
+        cfg = server.TarpitHandler.cfg
+        store = server.Store(self.records.parent, "test", server.content.model_for(cfg))
+        cfg["store"] = store
+        sessions = server.TarpitHandler.sessions = server.Sessions(900, 50)
+        password = b"test-secret-unique-754"
+        with (
+            redirect_stderr(io.StringIO()) as err,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            self.request(
+                "/login",
+                "POST",
+                headers="Cookie: os_csrf=test",
+                body=b"csrf=test&username=test-alias-754&password=" + password,
+            )
+            token = next(iter(sessions.tokens))
+            csrf = sessions.tokens[token]["csrf"]
+            headers = f"Cookie: os_session={token}\r\nX-CSRF-Token: {csrf}"
+            job = self.request("/api/v1/export", "POST", headers=headers)
+            links = json.loads(job)
+            data = self.request(links["data_url"], headers=headers)
+            self.assertIn("items", json.loads(data))
+            manifest = self.request(
+                links["archive_url"], headers=headers + "\r\nRange: bytes=-5120"
+            )
+            self.assertIn(b" 206 ", self.response_headers)
+            self.assertEqual(len(manifest), 5120)
+        events, report = self.report()
+        self.assertTrue(any(event["event"] == "auth" for event in events))
+        for surface in (
+            job,
+            data,
+            manifest,
+            store.path.read_bytes(),
+            json.dumps(events).encode(),
+            report.encode(),
+            out.getvalue().encode(),
+            err.getvalue().encode(),
+        ):
+            for secret in (password, b"test-alias-754", token.encode(), csrf.encode()):
+                self.assertFalse(
+                    secret in surface, "synthetic sign-in value was retained"
+                )
+
     def test_recovery_refuses_broken_tail(self):
         self.records.write_text('{"seq":1')
         with self.assertRaises(ValueError):
@@ -148,6 +218,27 @@ class TestTelemetry(unittest.TestCase):
                 stats.generate_server_keys(directory)
             self.assertEqual(private.read_bytes(), original)
             generate.assert_called_once_with()
+
+    def test_startup_rejects_mismatched_keys_before_opening_database(self):
+        root = self.records.parent
+        private = root / "server-key.pem"
+        private.write_bytes((self.keys / "server").read_bytes())
+        public = root / "server-pub.pem"
+        public.write_bytes((self.keys / "operator-pub").read_bytes())
+        cfg = dict(
+            server._config(), state=root, operator_pub=self.keys / "operator-pub"
+        )
+        with (
+            patch.object(server, "_config", return_value=cfg),
+            patch.object(
+                server, "_Server", side_effect=AssertionError("opened socket")
+            ),
+            self.assertRaisesRegex(ValueError, "signing key pair"),
+        ):
+            server.serve()
+        self.assertFalse(list(root.glob("*.sqlite3")))
+        self.assertFalse(self.records.exists())
+        self.assertEqual(public.read_bytes(), (self.keys / "operator-pub").read_bytes())
 
     def test_restart_refuses_damaged_signing_key_before_writing(self):
         self.recorder.record("before")

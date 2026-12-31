@@ -1,4 +1,5 @@
 """Cross-check runtime configuration and ticket age without loading local state."""
+import datetime
 import re
 import subprocess
 import time
@@ -11,6 +12,10 @@ for path in Path("artexpit").glob("*.py"):
 compose = set(re.findall(r"\$\{(\w+)", Path("docker-compose.yml").read_text()))
 expected = used | compose
 errors = []
+# One reviewed v1 read-only finding. Require re-review even if the rule persists.
+legacy = Path("artexpit/legacy.py").read_text()
+if "nosemgrep" in legacy and datetime.date.today() >= datetime.date(2027, 3, 31):
+    errors.append("Expired legacy CTR review in artexpit/legacy.py")
 if declared != expected:
     errors.append(f"Example configuration mismatch {sorted(declared ^ expected)}")
 fixed = {"ARTEXPIT_HOST", "ARTEXPIT_STATE"}

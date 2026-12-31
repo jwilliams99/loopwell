@@ -52,7 +52,7 @@ def main() -> None:
     server_pub = crypto.parse_public_spki(
         crypto._pem_body(Path(args.server_pub).read_text(), "PUBLIC KEY")
     )
-    n, e, d = crypto.parse_private_pkcs8(Path(args.operator_key).read_text())
+    n, _, d = crypto.load_private_key(Path(args.operator_key).read_text())
 
     ok = bad = 0
     chain_ok = True

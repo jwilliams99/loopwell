@@ -119,3 +119,8 @@ cyclomatic complexity, 50 statements, five parameters and 1,000 lines per
 file. Coverage should stay level or improve. The check logs show skipped
 tests, coverage, duplication and scan results. Track first-pass rates and
 time to resolve findings in the PR and issue history.
+
+The initial Trivy scan on PR #3 reported 54 high and zero critical image
+findings. Track base image updates and rescan before any distribution.
+Treat the image as a local test fixture pending review by jwilliams99
+by 14 January 2027.

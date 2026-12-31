@@ -69,6 +69,10 @@ class Response:
         self.drip_ms = drip_ms
         self.chunk_size = chunk_size
 
+    @property
+    def paced(self) -> bool:
+        return self.code != 404 and self.route in ("html", "json")
+
     def body_chunks(self):
         """Group generated data into the configured write size and a final tail."""
         buf = bytearray()
@@ -127,6 +131,7 @@ class Sessions:
             if s["count"] >= self.max_requests:
                 del self.tokens[token]
                 return None, "limit"
+            s["expires"] = now + self.ttl
             s["count"] += 1
             return s, None
 
@@ -343,7 +348,9 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
                 )
             return _redirect(handler, 302,
                              f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
-        return _handle_admin(handler, path, query, world, form, html_delay)
+        resp = _handle_admin(handler, path, query, world, form, html_delay)
+        resp.headers.append(_session_cookie(token, sessions.ttl))
+        return resp
 
     # ---- backups -------------------------------------------------------------
     if path == "/backups/" or path == "/backups":
@@ -533,6 +540,11 @@ def _redirect(handler, code: int, location: str) -> Response:
     return _bytes(b"", "text/html", code, headers=[("Location", location)])
 
 
+def _session_cookie(token: str, ttl: int) -> tuple[str, str]:
+    return ("Set-Cookie",
+            f"{persona.SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={ttl}")
+
+
 def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
     started = time.monotonic()
     username = (form.get("username") or [""])[0][:64]
@@ -560,9 +572,7 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
         if not target.startswith("/") or target.startswith("//"):
             target = "/admin/"
         resp = _redirect(handler, 302, target)
-        resp.headers.append(
-            ("Set-Cookie",
-             f"{persona.SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={cfg['session_ttl']}"))
+        resp.headers.append(_session_cookie(token, sessions.ttl))
     else:
         with _ATTEMPTS_LOCK:
             _ATTEMPTS[peer] = attempts + 1
@@ -762,7 +772,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
         """Return body bytes accepted by the socket and whether the reply finished."""
         drip = resp.drip_ms
         if drip is None:
-            drip = self.cfg["drip_ms"] if resp.route == "html" else 0
+            drip = self.cfg["drip_ms"] if resp.paced else 0
         sent = 0
         try:
             self._send_headers(resp)
@@ -794,12 +804,8 @@ class TarpitHandler(BaseHTTPRequestHandler):
         except Exception:
             resp = _bytes(nginx.error_page(500, "Internal Server Error"),
                           "text/html", 500)
-        if resp.code == 302 or resp.code == 301:
+        if resp.paced or resp.code in (301, 302):
             time.sleep(self.cfg["request_delay_ms"] / 1000)
-        elif resp.route == "html":
-            time.sleep(self.cfg["request_delay_ms"] / 1000)
-        elif resp.route == "json":
-            time.sleep(0.15)
         sent, completed = self._respond(resp)
         if self.recorder is not None:
             self.recorder.record(

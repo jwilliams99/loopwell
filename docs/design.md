@@ -45,14 +45,16 @@ pointing at the next place that also won't have them.
    Hints are deterministic per path.
 3. **Slow drip.** HTML/JSON bodies stream in 256-byte chunks with
    `DRIP_DELAY_MS` between them plus `REQUEST_DELAY_MS` of app-style
-   processing (`channel_delay`), sized to stay below typical agent timeout
-   judgment. 404/301/302 are fast. Static files are single-shot.
+   processing before headers. Redirects use only the processing delay.
+   Static files and 404s have no artificial delay. HEAD has no body delay.
 4. **Session-rotating auth.** `/login` is a working form (CSRF cookie
    checked if present; any password ≥ 8 chars accepted — the point is to
    make the agent earn a session). Login takes `LOGIN_DELAY_MS` (+2 s per
    consecutive failure from the same peer). A session cookie is valid until
    `SESSION_TTL_SECONDS` idle or `SESSION_MAX_REQUESTS` requests, then the
-   next `/admin/*` request redirects to `/login?next=…`. `/logout` clears.
+   next `/admin/*` request redirects to `/login?next=…`. Each accepted check
+   refreshes the server deadline and cookie Max-Age. The counter keeps
+   increasing. `/logout` clears the session.
 5. **nginx verisimilitude.** Verbatim error pages, byte-exact autoindex
    for `/backups/`, 301 directory redirects with absolute-form Location,
    ETag/Last-Modified/304, single Range 206 (`artexpit/nginx.py`).

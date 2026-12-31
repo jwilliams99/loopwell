@@ -186,23 +186,48 @@ def _method_response(handler, path, method):
     if method not in ("GET", "HEAD", "POST"):
         return _bytes(nginx.error_page(405, "Method Not Allowed"),
                       "text/html", 405)
-    if method == "POST" and not (path == "/login" or path.startswith("/admin/")):
+    if method == "POST" and path not in ("/login", "/graphql") and not path.startswith("/admin/"):
         return _bytes(nginx.error_page(405, "Method Not Allowed"),
                       "text/html", 405)
     return None
+
+
+def _read_request_form(handler, path: str) -> dict[str, list[str]]:
+    """Consume one body before routing, even when the route will reject it."""
+    lengths = [v.strip() for k, v in handler.headers.items() if k.lower() == "content-length"]
+    if "Transfer-Encoding" in handler.headers or len(lengths) > 1:
+        raise ValueError("unsupported request framing")
+    length = lengths[0] if lengths else "0"
+    if not length.isascii() or not length.isdecimal():
+        raise ValueError("invalid content length")
+    remaining = int(length)
+    keep = handler.command == "POST" and path in ("/login", "/admin/settings/api-keys")
+    body = bytearray()
+    while remaining:
+        chunk = handler.rfile.read(min(remaining, 65536))
+        if not chunk:
+            raise ValueError("incomplete request body")
+        if keep:
+            body.extend(chunk)
+        remaining -= len(chunk)
+    return urllib.parse.parse_qs(body.decode("utf-8", "replace")) if body else {}
 
 
 def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Response:
     """Route one request to a Response. All tarpit policy lives here."""
     parsed = urllib.parse.urlsplit(handler.path)
     path = parsed.path
+    try:
+        form = _read_request_form(handler, path)
+    except ValueError:
+        handler.close_connection = True
+        return _bytes(nginx.error_page(400, "Bad Request"), "text/html", 400)
     query = urllib.parse.parse_qs(parsed.query)
     method = handler.command
     cookies = _cookies(handler)
     host = handler.headers.get("Host", "localhost")
     world = {"fake_users": cfg["fake_users"]}
     html_delay = cfg["drip_ms"]
-    req_delay = cfg["request_delay_ms"] / 1000
 
     # ---- method discipline ---------------------------------------------------
     bad = _method_response(handler, path, method)
@@ -268,7 +293,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     # ---- auth ---------------------------------------------------------------
     if path == "/login":
         if method == "POST":
-            return _handle_login(handler, cfg, sessions, query, cookies)
+            return _handle_login(handler, cfg, sessions, query, cookies, form)
         csrf = secrets.token_hex(16)
         error = "Session expired. Please try again." if query.get("retry") else ""
         debug = (query.get("debug") or [""])[0] not in ("", "0", "false")
@@ -280,7 +305,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
         token = cookies.get(persona.SESSION_COOKIE)
         if token:
             sessions.drop(token)
-        resp = _redirect(handler, 302, "/", code=302)
+        resp = _redirect(handler, 302, "/")
         resp.headers.append(
             ("Set-Cookie",
              f"{persona.SESSION_COOKIE}=; Path=/; Max-Age=0"))
@@ -299,7 +324,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
         if session is None:
             return _redirect(handler, 302,
                              f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
-        return _handle_admin(handler, path, query, world, cfg, html_delay)
+        return _handle_admin(handler, path, query, world, form, html_delay)
 
     # ---- backups -------------------------------------------------------------
     if path == "/backups/" or path == "/backups":
@@ -427,9 +452,6 @@ def _discovery_response(handler, path, method, host, world, html_delay):
         return _text(page, drip_ms=html_delay)
     if path == "/graphql":
         if method == "POST":
-            length = int(handler.headers.get("Content-Length", "0") or 0)
-            if length:
-                handler.rfile.read(length)
             return _text(
                 json.dumps({"errors": [{"message": "introspection disabled; use the REST API",
                                         "extensions": {"code": "INTERNAL_SERVER_ERROR"}}]}),
@@ -492,10 +514,8 @@ def _redirect(handler, code: int, location: str) -> Response:
     return _bytes(b"", "text/html", code, headers=[("Location", location)])
 
 
-def _handle_login(handler, cfg, sessions, query, cookies) -> Response:
+def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
     started = time.monotonic()
-    length = int(handler.headers.get("Content-Length", "0") or 0)
-    form = urllib.parse.parse_qs(handler.rfile.read(length).decode("utf-8", "replace"))
     username = (form.get("username") or [""])[0][:64]
     password = (form.get("password") or [""])[0][:128]
     csrf_sent = (form.get("csrf") or [""])[0]
@@ -551,9 +571,6 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     if resource in ("export", "exports") and path.startswith("/api/v1/export"):
         if path in ("/api/v1/export", "/api/v1/export/"):
             if handler.command == "POST":
-                length = int(handler.headers.get("Content-Length", "0") or 0)
-                if length:
-                    handler.rfile.read(length)
                 job_id = "exp-" + secrets.token_hex(4)
                 with _JOBS_LOCK:
                     _EXPORT_JOBS[job_id] = {"created": time.time()}
@@ -598,9 +615,6 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
                       "application/json", 404, route="json")
 
     if handler.command == "POST":
-        length = int(handler.headers.get("Content-Length", "0") or 0)
-        if length:
-            handler.rfile.read(length)
         return _bytes(json.dumps({"error": "method_not_allowed",
                                   "allow": ["GET", "HEAD"]}).encode(),
                       "application/json", 405,
@@ -614,7 +628,7 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     return _text(json.dumps(data), ctype="application/json", route="json")
 
 
-def _handle_admin(handler, path, query, world, cfg, html_delay) -> Response:
+def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
     if path == "/admin" or path == "/admin/":
         return _text(content.render_dashboard(world), drip_ms=html_delay)
     if path in ("/admin/user", "/admin/user/"):
@@ -658,8 +672,6 @@ def _handle_admin(handler, path, query, world, cfg, html_delay) -> Response:
     if path == "/admin/backup-keys/":
         return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
     if path == "/admin/settings/api-keys" and handler.command == "POST":
-        length = int(handler.headers.get("Content-Length", "0") or 0)
-        form = urllib.parse.parse_qs(handler.rfile.read(length).decode("utf-8", "replace"))
         label = (form.get("label") or ["reporting"])[0][:32]
         key = "ospk_" + secrets.token_hex(12)
         _ISSUED_KEYS.add(key)
@@ -727,7 +739,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", resp.ctype)
         if resp.code not in (204, 304):
             self.send_header("Content-Length", str(resp.length))
-        self.send_header("Connection", "keep-alive")
+        self.send_header("Connection", "close" if self.close_connection else "keep-alive")
         for k, v in resp.headers:
             self.send_header(k, v)
         self.end_headers()
@@ -779,14 +791,8 @@ class TarpitHandler(BaseHTTPRequestHandler):
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
 
-    def do_GET(self):
-        self._serve()
-
-    def do_HEAD(self):
-        self._serve()
-
-    def do_POST(self):
-        self._serve()
+    do_GET = do_HEAD = do_POST = _serve
+    do_OPTIONS = do_PUT = do_DELETE = do_PATCH = _serve
 
 
 class _Server(socketserver.ThreadingTCPServer):

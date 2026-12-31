@@ -183,9 +183,10 @@ class TestAuth(unittest.TestCase):
         self.assertIn("/login", dict(r.headers)["Location"])
 
     def test_short_password_rejected(self):
+        body = b"username=ops&password=x"
         r = server.handle(FakeHandler("/login", method="POST",
-                                      headers={"Content-Length": "25"},
-                                      body=b"username=ops&password=x"), CFG, self.sessions)
+                                      headers={"Content-Length": str(len(body))},
+                                      body=body), CFG, self.sessions)
         self.assertEqual(r.code, 200)
         self.assertIn(b"Invalid username or password", resp_body(r))
 
@@ -329,7 +330,6 @@ class TestCrypto(unittest.TestCase):
         sealed = crypto.seal(rec, (self.op_n, self.op_e), (self.sv_n, self.sv_d))
         self.assertEqual(crypto.unseal(sealed, self.op_n, self.op_d, (self.sv_n, self.sv_e)), rec)
         # tamper with ciphertext -> signature must fail
-        import base64
         ct = bytearray(crypto.unb64u(sealed["enc"]["ct"]))
         ct[0] ^= 0xFF
         sealed["enc"]["ct"] = crypto.b64u(bytes(ct))

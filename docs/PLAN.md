@@ -15,13 +15,17 @@ Both visitor policies made 1.25× as many requests at the median.
 This bounded task cannot establish the 10× goal.
 The [dispatch evaluation](evaluation/dispatch.md) measured 18.34× elapsed
 time and 7.80× requests for the longer review against a compact manifest.
-Disabling delays on linked pages left request counts unchanged. Keep
-further templates and upstream work on hold.
+Disabling delays on linked pages left scripted request counts unchanged.
+
+The [independent AI visitor pilot](evaluation/visitor.md) measured
+1.72× elapsed time and 6.80× requests. The visitors verified different
+numbers of destinations on two of three queues. Keep further templates
+and upstream work on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)
 owns the merge units, validation and approval record. Section 5 maps the
 original A–I roadmap to the proposed work. The creation date above comes
-from this file's local creation time. Revised 2026-12-30 17:19 Australia/Sydney.
+from this file's local creation time. Revised 2026-12-31 Australia/Sydney.
 
 ## 1. Mission and success criteria
 

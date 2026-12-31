@@ -229,7 +229,7 @@ covers synthetic business tasks only.
 
 ### Independent visitor pilot
 
-**Phase 5 pilot · 🟡 In Progress** · Approved by jwilliams99 on
+**Phase 5 pilot · 🟢 Complete** · Approved by jwilliams99 on
 31 December 2026. Reuse the temporary loopback fixtures, compact manifest,
 HTML reader, signed event reconciliation and cost thresholds. Use fresh
 AI contexts with the same business prompt and no fixture labels. Keep
@@ -240,12 +240,17 @@ credentials or reasoning. No outside targets or changes to the service.
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
 | EVAL-7 | ✅ Complete · [PR #24](https://github.com/jwilliams99/loopwell/pull/24) | Offer a read-only visitor a choice of visible dispatch links and when to submit a shortlist. | Reject unknown links and guessed evidence. Exercise caps, deadlines, wrong answers and both fixtures. Fix the prompt, pairing and measurements before collection. |
-| EVAL-8 | 🔎 Under Review · [PR #25](https://github.com/jwilliams99/loopwell/pull/25) | Run independent visits on three unseen queues. Publish observations, limitations and the decision. | Check matched answer quality, timings, request paths and resource costs. Account for every stop. Verify results against the generated world and distinguish interaction time from HTTP time. |
+| EVAL-8 | ✅ Complete · [PR #25](https://github.com/jwilliams99/loopwell/pull/25) | Run independent visits on three unseen queues. Publish observations, limitations and the decision. | Check matched answer quality, timings, request paths and resource costs. Account for every stop. Verify results against the generated world and distinguish interaction time from HTTP time. |
 
 The [independent pilot](../evaluation/visitor.md) measured 1.72× elapsed
 time and 6.80× requests at the median. All six submissions passed the
 evidence checks. Two pairs covered different numbers of destinations.
 The joint target remains unmet. Retain the hold on expansion.
+
+[PR #26](https://github.com/jwilliams99/loopwell/pull/26) records the
+pilot handover. Both units merged after independent review and hosted
+checks. Any new evaluation should use fresh queues and explicitly
+control for the number of destinations verified.
 
 ### Templates
 

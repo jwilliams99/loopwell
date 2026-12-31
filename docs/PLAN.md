@@ -142,6 +142,9 @@ not measure network latency, Docker behaviour or agent performance.
 
 ## 5. Delivery order
 
+**Phase 1 is in progress.** FND-1 covers HTTP dispatch, logout and persistent
+connections. The observations in section 4 describe the original baseline.
+
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.
 

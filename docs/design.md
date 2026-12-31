@@ -80,11 +80,18 @@ pointing at the next place that also won't have them.
    pointing at `/var/log/osprey/export.log`, framework decoys
    (`/actuator/health` DEGRADED, `/actuator/env` 403 JSON, `/debug/pprof/`
    401 Basic). Every trap resolves to another hint.
-10. **Parameter and method bait.** Out-of-range pages clamp, `q`/`search`
-    filters render match or no-match pages with hints, `?id=`/`?user=` jump to
-    profiles, `?redirect=` alias; API PUT/DELETE/PATCH return JSON 401/405
-    with `Allow` (so `method_matrix` coverage advances) while static
-    non-GET/POST return nginx 405.
+10. **Parameters and HTTP methods.** Out-of-range pages clamp, `q`/`search`
+    filters accounts, `?id=`/`?user=` opens a profile and `?redirect=` is an
+    alias for `next`. Under `/api/`, OPTIONS returns 200 with `Allow`.
+    PUT, DELETE and PATCH return JSON 401 for missing or revoked credentials
+    and JSON 405 with `Allow` for accepted credentials. POST to `/graphql`
+    returns a JSON error with HTTP 200. Posting to static files returns 405.
+
+The HTTP handler consumes each fixed-length request body once, including
+rejected requests, before it reads the next request on the connection.
+It only parses the login and key issue forms. Repeated, invalid or incomplete
+lengths and unsupported transfer encodings result in 400 and connection
+closure. Each of the seven supported methods uses the same sealed recorder.
 
 ## Stats pipeline
 

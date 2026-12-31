@@ -67,11 +67,15 @@ python3 tools/verify.py state/records.jsonl \
   | python3 tools/summary.py
 ```
 
-## Status
+## Checks
 
-v1 implemented. See `docs/PLAN.md` for what is done and what comes next
-(expanded wordlist surface, fake-vuln hall of mirrors, Docker packaging,
-tests, deeper metrics).
+Run `python3 -B -m unittest discover -s tests -v`. The HTTP tests use local
+socket pairs, temporary directories and disposable keys. They exercise the
+handler and verify the sealed records without starting a public listener.
+
+CI also scans Git history with Gitleaks and checks Python duplication with
+jscpd (50 tokens minimum, 5% maximum duplication). See the
+[implementation plan](docs/ai-planning/stateful_osprey.md) for current work.
 
 ## Background
 

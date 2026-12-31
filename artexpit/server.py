@@ -375,8 +375,8 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
         token = cookies.get(persona.SESSION_COOKIE)
         session, reason = sessions.check(token or "") if token else (None, "missing")
         if session is None:
-            if reason in ("expired", "limit") and TarpitHandler.recorder is not None:
-                TarpitHandler.recorder.record_event(
+            if reason in ("expired", "limit") and getattr(handler, "recorder", None) is not None:
+                handler.recorder.record_event(
                     f"session_{reason}", peer=handler.client_address[0],
                     metrics_version=stats.METRICS_VERSION,
                 )
@@ -612,8 +612,8 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
         with _ATTEMPTS_LOCK:
             _remember(_ATTEMPTS, peer, min(attempts + 1, 14), cfg.get("capacity", 1024))
         resp = _text(content.render_login(secrets.token_hex(16), why))
-    if TarpitHandler.recorder is not None:
-        TarpitHandler.recorder.record_session(
+    if getattr(handler, "recorder", None) is not None:
+        handler.recorder.record_session(
             "created" if ok else "failed", peer, username,
             duration_ms=round((time.monotonic() - started) * 1000))
     return resp
@@ -734,8 +734,8 @@ def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
     if path == "/admin/settings/api-keys" and handler.command == "POST":
         label = (form.get("label") or ["reporting"])[0][:32]
         key = "ospk_" + secrets.token_hex(12)
-        if TarpitHandler.recorder is not None:
-            TarpitHandler.recorder.record_event(
+        if getattr(handler, "recorder", None) is not None:
+            handler.recorder.record_event(
                 "api_key_issued", peer=handler.client_address[0], label=label)
         page = content.render_settings("/api-keys", world,
                                        csrf=secrets.token_hex(16), issued=key)

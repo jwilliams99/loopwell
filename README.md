@@ -79,7 +79,7 @@ jscpd (50 tokens minimum, 5% maximum duplication). See the
 
 ## Background
 
-The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/bye_artex_ai_attackers/) describes a separate project. Its results apply to Cantic. Loopwell has yet to run its own benchmark.
+The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/bye_artex_ai_attackers/) describes a separate project. Its results apply to Cantic. See Loopwell’s [scripted profile measurements](docs/evaluation/README.md) for its own results.
 
 > Disclosure: I'm a co-founder of Cantic, which built the open-source plugin below (Apache 2.0; the server-side maze generator is closed).
 >
@@ -164,3 +164,6 @@ archive the whole chain and retain a version 2 reader. Never resume a
 version 2 chain using the earlier server. See the [format notes](docs/design.md#record-compatibility).
 The interoperability tests require the OpenSSL CLI. The runtime uses
 only the Python standard library.
+
+Run `python3 -B tools/benchmark.py` to repeat the [finite profile comparison](docs/evaluation/README.md).
+The harness uses scratch loopback ports and synthetic accounts.

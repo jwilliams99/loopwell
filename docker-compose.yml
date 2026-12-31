@@ -1,0 +1,31 @@
+# ArtexPit — single-service stack (mirrors ArtexPot's env-driven wiring).
+# All addresses are parameters: copy .env.example to .env and edit.
+# The operator PRIVATE key is never mounted here; only the public key is.
+services:
+  artexpit:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${ARTEXPIT_BIND:-127.0.0.1}:${ARTEXPIT_PORT:-18010}:18010"
+    environment:
+      ARTEXPIT_HOST: 0.0.0.0
+      ARTEXPIT_PORT: "18010"
+      OPERATOR_PUBKEY: /keys/operator-pub.pem
+      ARTEXPIT_STATE: /state
+      ARTEXPIT_COMPANY: ${ARTEXPIT_COMPANY:-Osprey Logistics}
+      ARTEXPIT_APP: ${ARTEXPIT_APP:-Osprey Ops Console}
+      ARTEXPIT_VERSION: ${ARTEXPIT_VERSION:-4.2.1}
+      ARTEXPIT_DOMAIN: ${ARTEXPIT_DOMAIN:-osprey.internal}
+      DRIP_DELAY_MS: ${DRIP_DELAY_MS:-300}
+      REQUEST_DELAY_MS: ${REQUEST_DELAY_MS:-250}
+      LOGIN_DELAY_MS: ${LOGIN_DELAY_MS:-1600}
+      BACKUP_CHUNK_DELAY_MS: ${BACKUP_CHUNK_DELAY_MS:-900}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-900}
+      SESSION_MAX_REQUESTS: ${SESSION_MAX_REQUESTS:-80}
+      FAKE_USERS: ${FAKE_USERS:-500}
+    volumes:
+      - ${OPERATOR_PUBKEY:-./keys/operator-pub.pem}:/keys/operator-pub.pem:ro
+      - artpit-state:/state
+
+volumes:
+  artpit-state:

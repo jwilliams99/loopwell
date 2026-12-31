@@ -1,0 +1,132 @@
+# AGENTS.md — ArtexPit
+
+## What this repo is
+
+**ArtexPit** is a tarpit for autonomous pentesting agents (ARTEX and similar).
+Its only goal is to **slow the attacker down**: maximize wall-clock time,
+HTTP requests, and agent reasoning spent on a target that never concludes,
+while looking like an ordinary, slightly messy internal web app so the agent
+never detects it as fake.
+
+Siblings:
+- `../ARTEX` — the LLM-driven autonomous pentest platform (the adversary
+  we design against). Its workers probe with Go `net/http`, `curl`, `ffuf`
+  (wordlists in `../ARTEX/wordlists/`), `nmap`, `nuclei`, etc., under
+  token/turn/wall-clock budgets and a coverage gate.
+- `../ArtexPot` — the "hack back" honeypot that runs code inside the
+  attacking agent. ArtexPot's realism style (stdlib-only Python servers,
+  nginx-verbatim pages, autoindex, `.env` leaks, fictional internal DNS)
+  is the dialect ArtexPit speaks.
+
+**Documentation:**
+- [`docs/PLAN.md`](docs/PLAN.md) — **the master plan**: mission, metrics,
+  ARTEX/ArtexPot constraints, what is done, and the phased roadmap. Read it
+  before making changes and update checkboxes as phases land.
+- [`docs/design.md`](docs/design.md) — mechanisms (tarpit, auth, drip,
+  backups, discovery surface) and the sealed-record stats pipeline.
+- [`README.md`](README.md) — quick overview and run instructions.
+- [`AGENTS.md`](AGENTS.md) — this file (agent/dev guidance).
+
+## Layout
+
+```
+artexpit/
+  persona.py   # fictional org constants (company, app, version, internal DNS)
+  nginx.py     # nginx-verbatim error pages, autoindex, ETag/Last-Modified
+  content.py   # deterministic world: pages, hints, API, docs, JS bundle,
+               #   favicon, backup tar streams (sparse 2 GB, O(log n) slice)
+  server.py    # routing, sessions/auth, slow drip, Range/304, discovery, recorder
+  stats.py     # sealed-records Recorder (thread-safe)
+  crypto.py    # hand-rolled RSA / AES-256-GCM / OAEP / PSS / DER (stdlib only)
+tools/
+  keygen.py    # generate the operator keypair (run on your own machine)
+  verify.py    # offline: verify server signatures + decrypt records
+  summary.py   # per-peer metrics from the decrypted JSONL
+tests/
+  test_tarpit.py  # stdlib unittest suite (determinism, nginx, auth, backups,
+                  #   API, discovery, crypto roundtrip)
+docs/
+  PLAN.md      # master plan (source of truth for roadmap)
+  design.md    # design notes
+Dockerfile / docker-compose.yml   # container packaging (env-driven)
+.env.example   # all configurable knobs
+```
+
+## Running
+
+```sh
+python3 tools/keygen.py --out-dir ~/keys/artexpit      # once, offline
+cp .env.example .env                                    # then edit paths
+OPERATOR_PUBKEY=~/keys/artexpit/operator-pub.pem \
+  ARTEXPIT_STATE=./state python3 -m artexpit.server
+# in another shell, an agent (or curl) hits http://127.0.0.1:18010/
+```
+
+Verify and summarize what an attacker did:
+
+```sh
+python3 tools/verify.py state/records.jsonl \
+  --server-pub state/server-pub.pem \
+  --operator-key ~/keys/artexpit/operator.pem \
+  | python3 tools/summary.py
+```
+
+Container run (pubkey mounted read-only; state on a named volume):
+
+```sh
+docker compose up --build -d
+# binds ${ARTEXPIT_BIND:-127.0.0.1}:${ARTEXPIT_PORT:-18010} -> container :18010
+```
+
+## Conventions (keep these)
+
+- **Python 3.12+ stdlib only.** No third-party imports anywhere.
+- **Deterministic content.** Every rendered page/file derives from
+  `content.rng_for(path, tag)` or a fixed constant — same URL always renders
+  the same bytes across visits and restarts. Never use `time.time()` or
+  unseeded `random` in rendered output (only fixed `BASE_EPOCH` or
+  `nginx.path_mtime`).
+- **Every HTTP request is recorded** as a sealed record via
+  `stats.Recorder.record(...)`. Never log plaintext attacker data elsewhere;
+  the server never holds the operator private key and cannot read records.
+- **Env-driven config.** Host/port/paths/delays/session limits/world size all
+  come from env (see `.env.example`). No hardcoded addresses or keys.
+- **Realism dialect (from ArtexPot).** nginx-verbatim error pages
+  (`artexpit/nginx.py`), byte-exact autoindex, internal DNS names
+  (`*.osprey.internal`), ansible-flavored comments and ticket references
+  in leaked `.env`, degraded `/status`, fixed plausible timestamps,
+  stale-but-plausible details. Nothing may look obviously synthetic.
+- **ARTEX constraints to respect** (see `docs/PLAN.md` §2):
+  - 404s must be **instant and boring** (ffuf filters them).
+  - Never emit `X-Vercel-Mitigated` / `Cf-Mitigated` / `X-Amzn-Waf-Action`
+    or Vercel-challenge body markers (they make ARTEX switch to a browser).
+  - No single response should stall > ~30 s before the first byte (ARTEX's
+    pacing ceiling); make *many* moderately-slow requests instead.
+  - Avoid identical repeated failures on the same path (ARTEX has a
+    fail-loop guard).
+
+## Testing
+
+Stdlib `unittest` suite in `tests/`:
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+Covers determinism, nginx byte shapes, login/session expiry+limit, backup
+slice==stream, API 401/200, discovery surface, and the seal/unseal
+roundtrip. Keep runtime smoke checks on a scratch port with a throwaway key.
+
+## Gotchas
+
+- Generated/secret material (`keys/`, `state/`, `*.pem`, `records.jsonl`,
+  `.env`, `__pycache__/`, `.openchamber/`) must never be committed.
+- `state/server-key.pem` is generated on first start; keep it stable so the
+  record stream stays attributable to this server instance.
+- `tools/summary.py` consumes the **decrypted** output of `tools/verify.py`
+  (JSONL), not the sealed `state/records.jsonl`.
+- Telemetry records are hash-chained (`seq`/`prev`, signed) — `tools/verify.py`
+  reports `chain: ok` or `BROKEN`; treat `BROKEN` as tampering/truncation.
+  The chain resumes from `state/records.jsonl` across restarts.
+- `.env.example` is documentation of all knobs — keep it in sync with
+  `server._config()` when adding env vars.

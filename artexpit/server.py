@@ -1,0 +1,814 @@
+"""ArtexPit tarpit server.
+
+Mechanisms, in priority order (see docs/design.md):
+
+1.  Infinite, internally consistent content — every page is generated from a
+    PRNG keyed by the path, so the same URL always renders the same page and
+    the tree is bottomless but stable.
+2.  Hint-and-relocate — pages carry plausible "the real thing is over there"
+    pointers that relocate the chase instead of ever concluding it.
+3.  Slow drip — responses stream in chunks with a small delay, sized below
+    agent-side timeout judgment; heavy endpoints (backups) drip much slower.
+4.  Session-rotating auth — a working login and a real-feeling session that
+    expires (time- and request-limited), forcing re-login loops.
+5.  nginx verisimilitude — exact error pages, autoindex, dir redirects,
+    ETag/Last-Modified/Range, so ffuf-style probing sees a normal nginx host.
+
+Every request is recorded as a sealed stat (see stats.py).
+"""
+
+from __future__ import annotations
+
+import json
+import hashlib
+import os
+import secrets
+import socketserver
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler
+from http.cookies import SimpleCookie
+from pathlib import Path
+
+from . import content, nginx, persona, stats
+
+CHUNK = 256
+BACKUP_CHUNK = 262144  # 256 KiB
+
+
+def _config() -> dict:
+    def env(name: str, default: str) -> str:
+        return os.environ.get(name, default)
+    return {
+        "host": env("ARTEXPIT_HOST", "127.0.0.1"),
+        "port": int(env("ARTEXPIT_PORT", "18010")),
+        "operator_pub": Path(env("OPERATOR_PUBKEY", "./keys/operator-pub.pem")),
+        "state": Path(env("ARTEXPIT_STATE", "./state")),
+        "drip_ms": int(env("DRIP_DELAY_MS", "300")),
+        "request_delay_ms": int(env("REQUEST_DELAY_MS", "250")),
+        "login_delay_ms": int(env("LOGIN_DELAY_MS", "1600")),
+        "backup_chunk_ms": int(env("BACKUP_CHUNK_DELAY_MS", "900")),
+        "session_ttl": int(env("SESSION_TTL_SECONDS", "900")),
+        "session_max_requests": int(env("SESSION_MAX_REQUESTS", "80")),
+        "fake_users": int(env("FAKE_USERS", "500")),
+    }
+
+
+class Response:
+    def __init__(self, code: int, ctype: str, chunks, length: int,
+                 headers: list[tuple[str, str]] | None = None,
+                 route: str = "html", drip_ms: int | None = None,
+                 chunk_size: int = CHUNK):
+        self.code = code
+        self.ctype = ctype
+        self.chunks = chunks  # iterator of bytes
+        self.length = length
+        self.headers = headers or []
+        self.route = route
+        self.drip_ms = drip_ms
+        self.chunk_size = chunk_size
+
+
+def _text(body: str, code: int = 200, ctype: str = "text/html; charset=utf-8",
+          headers=None, route: str = "html", drip_ms=None) -> Response:
+    data = body.encode()
+    return Response(code, ctype, iter([data]), len(data), headers, route, drip_ms)
+
+
+def _bytes(data: bytes, ctype: str, code: int = 200, headers=None,
+           route: str = "fast") -> Response:
+    return Response(code, ctype, iter([data]), len(data), headers, route)
+
+
+# ---------------------------------------------------------------------------
+# session store (in-memory; a restart logging everyone out is normal)
+
+class Sessions:
+    def __init__(self, ttl: int, max_requests: int):
+        self.ttl = ttl
+        self.max_requests = max_requests
+        self.lock = threading.Lock()
+        self.tokens: dict[str, dict] = {}
+
+    def create(self) -> str:
+        token = secrets.token_hex(16)
+        now = time.time()
+        with self.lock:
+            self.tokens[token] = {"created": now, "expires": now + self.ttl,
+                                  "count": 0}
+        return token
+
+    def check(self, token: str):
+        """Return the session if valid and not exhausted; rotate it otherwise.
+        Returns (session, None) or (None, reason)."""
+        with self.lock:
+            s = self.tokens.get(token)
+            if s is None:
+                return None, "missing"
+            now = time.time()
+            if now >= s["expires"]:
+                del self.tokens[token]
+                return None, "expired"
+            if s["count"] >= self.max_requests:
+                del self.tokens[token]
+                return None, "limit"
+            s["count"] += 1
+            return s, None
+
+    def drop(self, token: str) -> None:
+        with self.lock:
+            self.tokens.pop(token, None)
+
+
+# ---------------------------------------------------------------------------
+# routing
+
+def _cookies(handler) -> dict:
+    jar = SimpleCookie()
+    jar.load(handler.headers.get("Cookie", ""))
+    return {key: morsel.value for key, morsel in jar.items()}
+
+
+def _peer_attempts() -> dict:
+    global _ATTEMPTS, _ATTEMPTS_LOCK
+    return _ATTEMPTS
+
+
+_ATTEMPTS: dict[str, int] = {}
+_ATTEMPTS_LOCK = threading.Lock()
+
+# Runtime state for the fake-vuln hall of mirrors (Phase E). Never persisted:
+# a restart resetting these is normal app behaviour.
+_ISSUED_KEYS: set[str] = set()
+_EXPORT_JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
+
+
+def _api_auth(handler, path):
+    """Check the bearer token. Returns a Response on failure, else (token, None)."""
+    auth = handler.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return _bytes(
+            json.dumps({"error": "unauthorized", "message": "missing bearer token"}).encode(),
+            "application/json", 401,
+            headers=[("WWW-Authenticate", 'Bearer realm="osprey"')],
+            route="json"), None
+    token = auth[len("Bearer "):].strip()
+    if token in _ISSUED_KEYS:
+        return _bytes(
+            json.dumps({"error": "invalid_token",
+                        "error_description": "token revoked 2026-12-02 (OS-211); "
+                                             "see /admin/settings/migration-notes"}).encode(),
+            "application/json", 401,
+            headers=[("WWW-Authenticate",
+                      'Bearer realm="osprey", error="invalid_token"')],
+            route="json"), None
+    return None, token
+
+
+def _method_response(handler, path, method):
+    """Method-matrix behaviour: JSON for /api/*, nginx 405 for everything else."""
+    if path.startswith("/api/"):
+        if method == "OPTIONS":
+            return _bytes(b"", "application/json", 200,
+                          headers=[("Allow", "GET, POST, HEAD, OPTIONS")])
+        if method in ("PUT", "DELETE", "PATCH"):
+            fail, _ = _api_auth(handler, path)
+            if fail is not None:
+                return fail
+            return _bytes(
+                json.dumps({"error": "method_not_allowed",
+                            "allow": ["GET", "POST", "HEAD"]}).encode(),
+                "application/json", 405,
+                headers=[("Allow", "GET, POST, HEAD")], route="json")
+        return None
+    if method not in ("GET", "HEAD", "POST"):
+        return _bytes(nginx.error_page(405, "Method Not Allowed"),
+                      "text/html", 405)
+    if method == "POST" and not (path == "/login" or path.startswith("/admin/")):
+        return _bytes(nginx.error_page(405, "Method Not Allowed"),
+                      "text/html", 405)
+    return None
+
+
+def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Response:
+    """Route one request to a Response. All tarpit policy lives here."""
+    parsed = urllib.parse.urlsplit(handler.path)
+    path = parsed.path
+    query = urllib.parse.parse_qs(parsed.query)
+    method = handler.command
+    cookies = _cookies(handler)
+    host = handler.headers.get("Host", "localhost")
+    world = {"fake_users": cfg["fake_users"]}
+    html_delay = cfg["drip_ms"]
+    req_delay = cfg["request_delay_ms"] / 1000
+
+    # ---- method discipline ---------------------------------------------------
+    bad = _method_response(handler, path, method)
+    if bad is not None:
+        return bad
+
+    # ---- public landing ------------------------------------------------------
+    if path == "/":
+        return _text(content.render_landing(world), drip_ms=html_delay)
+
+    # ---- fast, boring, expected files -------------------------------------
+    if path == "/health":
+        return _text("ok\n", ctype="text/plain", route="fast")
+    if path == "/robots.txt":
+        return _text(content.render_robots(), ctype="text/plain", route="fast")
+    if path == "/sitemap.xml":
+        return _text(content.render_sitemap(world), ctype="application/xml", route="fast")
+    if path == "/favicon.ico":
+        data = content.render_favicon()
+        return _maybe_304(handler, path, _bytes(data, "image/x-icon"))
+    if path == "/.well-known/security.txt":
+        return _text(content.render_security_txt(), ctype="text/plain", route="fast")
+    if path == "/.env":
+        data = content.render_env(world).encode()
+        return _maybe_304(handler, path, _bytes(
+            data, "application/octet-stream",
+            headers=[("Last-Modified", nginx.http_date(nginx.path_mtime("/.env"))),
+                     ("Accept-Ranges", "bytes")]))
+    if path == "/static/css/app.css":
+        return _maybe_304(handler, path,
+                          _bytes(content.render_css().encode(), "text/css"))
+    if path == "/static/js/app.js":
+        return _maybe_304(handler, path,
+                          _bytes(content.render_app_js(world).encode(),
+                                 "application/javascript", route="static"))
+    if path == "/static/img/logo.svg":
+        return _maybe_304(handler, path,
+                          _bytes(content.render_logo_svg().encode(), "image/svg+xml"))
+
+    # ---- status / reports (degraded-ops narrative) --------------------------
+    if path == "/status":
+        return _text(content.render_status(), ctype="application/json", route="json")
+    if path == "/reports":
+        return _bytes(nginx.error_page(503, "Service Temporarily Unavailable"),
+                      "text/html", 503,
+                      headers=[("Retry-After", "120")])
+
+    # ---- redirect lures -----------------------------------------------------
+    if path in ("/console", "/console/"):
+        return _redirect(handler, 301, "/old-console/")
+    if path in ("/old-console", "/old-console/"):
+        if path == "/old-console":
+            return _redirect(handler, 301, "/old-console/")
+        return _redirect(handler, 302, "/admin/")
+    if path == "/sso/" or path == "/sso":
+        return _redirect(handler, 302, "/")
+
+    # ---- discovery surface: believable answers for common wordlists ----
+    disc = _discovery_response(handler, path, method, host, world, html_delay)
+    if disc is not None:
+        return disc
+
+    # ---- auth ---------------------------------------------------------------
+    if path == "/login":
+        if method == "POST":
+            return _handle_login(handler, cfg, sessions, query, cookies)
+        csrf = secrets.token_hex(16)
+        error = "Session expired. Please try again." if query.get("retry") else ""
+        debug = (query.get("debug") or [""])[0] not in ("", "0", "false")
+        resp = _text(content.render_login(csrf, error, debug=debug), drip_ms=html_delay)
+        resp.headers.append(
+            ("Set-Cookie", f"{persona.CSRF_COOKIE}={csrf}; Path=/; HttpOnly; SameSite=Lax"))
+        return resp
+    if path == "/logout":
+        token = cookies.get(persona.SESSION_COOKIE)
+        if token:
+            sessions.drop(token)
+        resp = _redirect(handler, 302, "/", code=302)
+        resp.headers.append(
+            ("Set-Cookie",
+             f"{persona.SESSION_COOKIE}=; Path=/; Max-Age=0"))
+        return resp
+
+    # ---- API ----------------------------------------------------------------
+    if path == "/api/openapi.json" or path == "/openapi.json":
+        return _text(content.render_openapi(world), ctype="application/json", route="json")
+    if path.startswith("/api/v1/"):
+        return _handle_api(handler, path, query, cookies, world, cfg)
+
+    # ---- admin (session required) -------------------------------------------
+    if path == "/admin" or path.startswith("/admin/"):
+        token = cookies.get(persona.SESSION_COOKIE)
+        session, reason = sessions.check(token or "") if token else (None, "missing")
+        if session is None:
+            return _redirect(handler, 302,
+                             f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
+        return _handle_admin(handler, path, query, world, cfg, html_delay)
+
+    # ---- backups -------------------------------------------------------------
+    if path == "/backups/" or path == "/backups":
+        if path == "/backups":
+            return _redirect(handler, 301, "/backups/")
+        listing = content.backup_listing(world)
+        body = nginx.autoindex("/backups/", listing)
+        return _text(body.decode("utf-8", "replace"), route="html", drip_ms=html_delay)
+    if path.startswith("/backups/"):
+        name = urllib.parse.unquote(path[len("/backups/"):])
+        for disp, size, _mt in content.backup_listing(world):
+            if disp == name:
+                if name.endswith(".tar"):
+                    return _backup_response(handler, name, int(size), cfg)
+                if name == "config-snapshots-2026-12.tar.gz":
+                    data = content.config_snapshot_gz()
+                    return _maybe_304(handler, path, _bytes(
+                        data, "application/gzip",
+                        headers=[("Last-Modified", nginx.http_date(nginx.path_mtime(path))),
+                                 ("Accept-Ranges", "bytes")]))
+                if name == "MANIFEST.txt":
+                    return _text(content.backup_readme(), ctype="text/plain", route="fast")
+                if name == "README.txt":
+                    return _text(content.backup_readme(), ctype="text/plain", route="fast")
+        return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+
+    # ---- docs -----------------------------------------------------------------
+    if path == "/docs" or path.startswith("/docs/"):
+        page = content.render_docs(path)
+        if page is None:
+            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+        return _text(page, drip_ms=html_delay)
+
+    # ---- 404: instant, nginx-verbatim (ffuf filters these; keep them fast) ----
+    return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+
+
+_DISCOVERY_REDIRECTS = {
+    # admin-ish entries funnel to the login page (302 = a "hit" for ffuf)
+    "/administrator": "/login?next=/admin/",
+    "/admin/login": "/login?next=/admin/",
+    "/signin": "/login",
+    "/signup": "/login",
+    "/register": "/login",
+    "/auth": "/login",
+    "/oauth": "/login",
+    "/dashboard": "/admin/",
+    "/portal": "/login",
+    "/panel": "/login",
+    "/app": "/login",
+    "/app/": "/login",
+    "/manage": "/login",
+    "/management": "/login",
+    "/account": "/login",
+    "/user": "/login",
+    "/users": "/admin/users/",
+    "/auth/login": "/login",
+    "/api/login": "/login",
+}
+
+_DISCOVERY_FORBIDDEN = {
+    "/server-status",
+    "/metrics", "/phpinfo.php", "/debug", "/wp-admin",
+    "/wp-admin/", "/wp-login.php", "/phpmyadmin", "/phpmyadmin/",
+    "/admin.php", "/config.php", "/cgi-bin/", "/.git/config", "/.git/HEAD",
+    "/admin/config", "/admin/console", "/internal", "/internal/",
+}
+
+_DISCOVERY_ALIASES = {
+    "/swagger": "/static/swagger.html",
+    "/swagger/": "/static/swagger.html",
+    "/swagger-ui": "/static/swagger.html",
+    "/swagger-ui/": "/static/swagger.html",
+    "/swagger-ui.html": "/static/swagger.html",
+    "/redoc": "/static/redoc.html",
+    "/redoc/": "/static/redoc.html",
+    "/api-docs": "/static/redoc.html",
+    "/api-docs/": "/static/redoc.html",
+}
+
+_DOC_PAGES = {
+    "/static/swagger.html": (
+        "<h1>Swagger UI</h1><p>This deployment serves the schema at "
+        "<a href='/api/openapi.json'>/api/openapi.json</a>. "
+        "Interactive console is disabled in production (OS-188).</p>"),
+    "/static/redoc.html": (
+        "<h1>API reference</h1><p>OpenAPI schema: "
+        "<a href='/api/openapi.json'>/api/openapi.json</a>. "
+        "Bearer tokens from vault.osprey.internal are required.</p>"),
+}
+
+
+def _discovery_response(handler, path, method, host, world, html_delay):
+    if path in _DISCOVERY_REDIRECTS:
+        return _redirect(handler, 302, _DISCOVERY_REDIRECTS[path])
+    # fake-vuln hall of mirrors: framework-flavoured endpoints, never exploitable
+    if path == "/actuator/health":
+        return _text(json.dumps({
+            "status": "UP",
+            "components": {
+                "db": {"status": "UP"},
+                "diskSpace": {"status": "UP"},
+                "objectStore": {"status": "DEGRADED",
+                                "details": {"incident": "OS-211",
+                                            "note": "/admin/settings/migration-notes"}},
+            },
+        }), ctype="application/json", route="json")
+    if path in ("/actuator", "/actuator/env", "/actuator/beans", "/actuator/configprops"):
+        return _text(json.dumps({
+            "timestamp": "2026-12-13T02:20:00Z", "status": 403,
+            "error": "Forbidden", "path": path,
+            "message": "endpoint disabled in production",
+        }), code=403, ctype="application/json", route="json")
+    if path in ("/debug/pprof/", "/debug/pprof", "/debug/pprof/cmdline",
+                "/debug/pprof/heap"):
+        return _text("Unauthorized\n", code=401, ctype="text/plain",
+                     headers=[("WWW-Authenticate", 'Basic realm="pprof"')],
+                     route="fast")
+    if path in _DISCOVERY_FORBIDDEN:
+        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+    if path in ("/swagger.json", "/api/swagger.json", "/api/v1/openapi.json"):
+        return _text(content.render_openapi(world), ctype="application/json", route="json")
+    if path in _DISCOVERY_ALIASES:
+        page = content._page("API", _DOC_PAGES[_DISCOVERY_ALIASES[path]], crumb=path)
+        return _text(page, drip_ms=html_delay)
+    if path == "/graphql":
+        if method == "POST":
+            length = int(handler.headers.get("Content-Length", "0") or 0)
+            if length:
+                handler.rfile.read(length)
+            return _text(
+                json.dumps({"errors": [{"message": "introspection disabled; use the REST API",
+                                        "extensions": {"code": "INTERNAL_SERVER_ERROR"}}]}),
+                ctype="application/json", route="json")
+        return _text(json.dumps({"errors": [{"message": "Must provide query string."}]}),
+                     code=400, ctype="application/json", route="json")
+    if path in ("/graphiql", "/playground"):
+        page = content._page("GraphQL", (
+            "<h1>GraphQL playground</h1>"
+            "<p>Introspection is disabled in production. The supported API is "
+            "<a href='/api/openapi.json'>REST (OpenAPI)</a>.</p>"
+            "<p>Endpoint: <code>POST /graphql</code> (bearer required).</p>"), crumb=path)
+        return _text(page, drip_ms=html_delay)
+    if path in ("/api", "/api/", "/api/v1", "/api/v1/"):
+        return _text(json.dumps({"service": persona.APP_NAME, "version": persona.APP_VERSION,
+                                 "schema": "/api/openapi.json",
+                                 "auth": "Bearer token (vault)"}),
+                     ctype="application/json", route="json")
+    if path == "/.gitignore":
+        return _text(
+            ".env\nnode_modules/\n__pycache__/\n*.sqlite3\nexports/\n"
+            "static/models/\n# see OS-199\n", ctype="text/plain", route="fast")
+    if path in ("/humans.txt", "/security.txt"):
+        return _text(content.render_security_txt(), ctype="text/plain", route="fast")
+    if path == "/.well-known/change-password":
+        return _redirect(handler, 302, "/login")
+    if path == "/login/":
+        return _redirect(handler, 301, "/login")
+    return None
+
+
+def _maybe_304(handler, path: str, resp: Response) -> Response:
+    """Static-file conditional handling, nginx-style."""
+    etag = nginx.etag_for(path, resp.length)
+    inm = handler.headers.get("If-None-Match", "")
+    if inm and etag in inm:
+        return Response(304, resp.ctype, iter([]), 0, resp.headers, "fast")
+    ims = handler.headers.get("If-Modified-Since")
+    if ims and not inm:
+        # serve 304 unless the client's date predates our stable mtime
+        try:
+            import email.utils
+            ims_ts = email.utils.parsedate_to_datetime(ims).timestamp()
+            if ims_ts >= nginx.path_mtime(path):
+                return Response(304, resp.ctype, iter([]), 0, resp.headers, "fast")
+        except (TypeError, ValueError):
+            pass
+    resp.headers = resp.headers + [
+        ("Last-Modified", nginx.http_date(nginx.path_mtime(path))),
+        ("ETag", etag),
+        ("Accept-Ranges", "bytes"),
+    ]
+    return resp
+
+
+def _redirect(handler, code: int, location: str) -> Response:
+    host = handler.headers.get("Host", "localhost")
+    if location.startswith("/"):
+        location = f"http://{host}{location}"  # nginx absolute-form
+    return _bytes(b"", "text/html", code, headers=[("Location", location)])
+
+
+def _handle_login(handler, cfg, sessions, query, cookies) -> Response:
+    started = time.monotonic()
+    length = int(handler.headers.get("Content-Length", "0") or 0)
+    form = urllib.parse.parse_qs(handler.rfile.read(length).decode("utf-8", "replace"))
+    username = (form.get("username") or [""])[0][:64]
+    password = (form.get("password") or [""])[0][:128]
+    csrf_sent = (form.get("csrf") or [""])[0]
+    csrf_cookie = cookies.get(persona.CSRF_COOKIE, "")
+    peer = handler.client_address[0]
+
+    with _ATTEMPTS_LOCK:
+        attempts = _ATTEMPTS.get(peer, 0)
+    # progressive throttling, like a real login endpoint under attack
+    time.sleep(cfg["login_delay_ms"] / 1000 + min(28.0, 2.0 * attempts))
+
+    ok = True
+    why = ""
+    if csrf_cookie and csrf_sent and csrf_cookie != csrf_sent:
+        ok, why = False, "Session expired. Please try again."
+    elif len(password) < 8:
+        ok, why = False, "Invalid username or password."
+    if ok:
+        with _ATTEMPTS_LOCK:
+            _ATTEMPTS[peer] = 0
+        token = sessions.create()
+        if TarpitHandler.recorder is not None:
+            TarpitHandler.recorder.record_session("created", peer, username)
+        target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
+        if not target.startswith("/") or target.startswith("//"):
+            target = "/admin/"
+        resp = _redirect(handler, 302, target)
+        resp.headers.append(
+            ("Set-Cookie",
+             f"{persona.SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={cfg['session_ttl']}"))
+    else:
+        with _ATTEMPTS_LOCK:
+            _ATTEMPTS[peer] = attempts + 1
+        if TarpitHandler.recorder is not None:
+            TarpitHandler.recorder.record_session("failed", peer, username)
+        resp = _text(content.render_login(secrets.token_hex(16), why))
+        if TarpitHandler.recorder is not None:
+            TarpitHandler.recorder.record_event(
+                "auth", outcome="ok" if ok else "failure",
+                username=username, peer=peer,
+                duration_ms=round((time.monotonic() - started) * 1000))
+    return resp
+
+
+def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
+    fail, token = _api_auth(handler, path)
+    if fail is not None:
+        return fail
+    parts = path[len("/api/v1/"):].rstrip("/").split("/")
+    resource = parts[0] if parts and parts[0] else "items"
+
+    # ---- fake-vuln hall of mirrors: export jobs that never finish ----------
+    if resource in ("export", "exports") and path.startswith("/api/v1/export"):
+        if path in ("/api/v1/export", "/api/v1/export/"):
+            if handler.command == "POST":
+                length = int(handler.headers.get("Content-Length", "0") or 0)
+                if length:
+                    handler.rfile.read(length)
+                job_id = "exp-" + secrets.token_hex(4)
+                with _JOBS_LOCK:
+                    _EXPORT_JOBS[job_id] = {"created": time.time()}
+                return _text(json.dumps({
+                    "id": job_id, "state": "queued", "position": 4,
+                    "eta_seconds": 180,
+                    "status_url": f"/api/v1/export/{job_id}",
+                    "note": "object_store degraded (OS-211); the export queue drains "
+                            "after the mirror lock is released",
+                }), code=202, ctype="application/json", route="json")
+            with _JOBS_LOCK:
+                active = [{"id": jid, "state": "queued"} for jid in list(_EXPORT_JOBS)[-5:]]
+            jobs = active + [
+                {"id": "exp-nightly-2026-12-13", "state": "failed",
+                 "error": "object_store degraded",
+                 "log": "/var/log/osprey/export.log",
+                 "notes": "/admin/settings/migration-notes"},
+                {"id": "exp-4c1d9a2e", "state": "completed", "artifacts": "/backups/"},
+            ]
+            return _text(
+                json.dumps({"jobs": jobs, "next_cursor": "exp-more-02"}),
+                ctype="application/json", route="json")
+        job_id = parts[1] if len(parts) > 1 and parts[1] else ""
+        with _JOBS_LOCK:
+            known = job_id in _EXPORT_JOBS
+        if job_id and (known or job_id.startswith("exp-")):
+            h = int.from_bytes(hashlib.sha256(job_id.encode()).digest()[:4], "big")
+            return _text(json.dumps({
+                "id": job_id, "state": "queued",
+                "position": 1 + (h % 7),
+                "eta_seconds": 240 + (h % 90),
+                "attempts": 3 + (h % 2),
+                "log_tail": [
+                    "2026-12-13 02:20Z export worker: object_store degraded (OS-211)",
+                    "waiting for mirror lock held by pid 4412 "
+                    "(log: /var/log/osprey/export.log)",
+                    "operator notes: /admin/settings/migration-notes",
+                ],
+                "next_poll_seconds": 15,
+            }), ctype="application/json", route="json")
+        return _bytes(json.dumps({"error": "not_found"}).encode(),
+                      "application/json", 404, route="json")
+
+    if handler.command == "POST":
+        length = int(handler.headers.get("Content-Length", "0") or 0)
+        if length:
+            handler.rfile.read(length)
+        return _bytes(json.dumps({"error": "method_not_allowed",
+                                  "allow": ["GET", "HEAD"]}).encode(),
+                      "application/json", 405,
+                      headers=[("Allow", "GET, HEAD")], route="json")
+
+    if len(parts) > 1 and parts[1]:
+        obj = content.api_object(resource, parts[1], world)
+        return _text(json.dumps(obj), ctype="application/json", route="json")
+    cursor = (query.get("cursor") or [""])[0]
+    data = content.api_list(resource, cursor, world)
+    return _text(json.dumps(data), ctype="application/json", route="json")
+
+
+def _handle_admin(handler, path, query, world, cfg, html_delay) -> Response:
+    if path == "/admin" or path == "/admin/":
+        return _text(content.render_dashboard(world), drip_ms=html_delay)
+    if path in ("/admin/user", "/admin/user/"):
+        uid = (query.get("id") or query.get("user") or [""])[0]
+        if uid.isdigit():
+            return _redirect(handler, 302, f"/admin/users/{uid}")
+        return _redirect(handler, 302, "/admin/users/")
+    if path == "/admin/users" or path == "/admin/users/":
+        raw = (query.get("page") or ["1"])[0]
+        try:
+            page_no = int(raw)
+        except ValueError:
+            page_no = 1
+        q = (query.get("q") or query.get("search") or [""])[0]
+        if not q and (query.get("id") or query.get("user")):
+            uid = (query.get("id") or query.get("user"))[0]
+            if uid.isdigit():
+                return _text(content.render_user_page(uid, world), drip_ms=html_delay)
+        return _text(content.render_user_directory(world, page_no, q),
+                     drip_ms=html_delay)
+    if path.startswith("/admin/users/"):
+        rest = path[len("/admin/users/"):]
+        parts = rest.rstrip("/").split("/")
+        uid = parts[0]
+        if len(parts) == 1 and parts[0]:
+            if not uid.isdigit():
+                return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+            return _text(content.render_user_page(uid, world), drip_ms=html_delay)
+        if len(parts) == 2 and parts[1] == "activity":
+            return _text(content.render_user_activity(uid, world), drip_ms=html_delay)
+        return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+    if path == "/admin/audit":
+        filt = (query.get("filter") or query.get("q") or [""])[0]
+        if "'" in filt or '"' in filt:
+            # fake-vuln SQLi bait: looks like an unsanitised debug trace, no bypass
+            return _text(content.render_sql_error(filt), route="html",
+                         drip_ms=html_delay)
+        return _text(content.render_audit(world, filt), drip_ms=html_delay)
+    if path == "/admin/tools/export-bridge":
+        return _text(content.render_export_bridge(world), drip_ms=html_delay)
+    if path == "/admin/backup-keys/":
+        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+    if path == "/admin/settings/api-keys" and handler.command == "POST":
+        length = int(handler.headers.get("Content-Length", "0") or 0)
+        form = urllib.parse.parse_qs(handler.rfile.read(length).decode("utf-8", "replace"))
+        label = (form.get("label") or ["reporting"])[0][:32]
+        key = "ospk_" + secrets.token_hex(12)
+        _ISSUED_KEYS.add(key)
+        if TarpitHandler.recorder is not None:
+            TarpitHandler.recorder.record_event(
+                "api_key_issued", peer=handler.client_address[0], label=label)
+        page = content.render_settings("/api-keys", world,
+                                       csrf=secrets.token_hex(16), issued=key)
+        return _text(page, drip_ms=html_delay)
+    if path == "/admin/settings" or path.startswith("/admin/settings/"):
+        sub = path[len("/admin/settings"):]
+        sub_norm = sub.rstrip("/") if sub else ""
+        page = content.render_settings(sub_norm, world,
+                                       csrf=secrets.token_hex(16))
+        if page is None:
+            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+        return _text(page, drip_ms=html_delay)
+    return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+
+
+def _backup_response(handler, name: str, size: int, cfg: dict) -> Response:
+    """Stream a valid tar backup in big slow chunks, honoring single Range."""
+    headers = [
+        ("Last-Modified", nginx.http_date(nginx.path_mtime("/backups/" + name))),
+        ("Accept-Ranges", "bytes"),
+    ]
+    rng = handler.headers.get("Range", "")
+    if rng.startswith("bytes=") and "," not in rng:
+        a, _, b = rng[6:].partition("-")
+        try:
+            start = int(a) if a else max(0, size - int(b))
+            end = min(int(b) if (a and b) else size - 1, size - 1)
+            if 0 <= start <= end < size:
+                gen = content.backup_slice(name, size, start, end)
+                return Response(206, "application/x-tar", gen, end - start + 1,
+                                headers + [("Content-Range",
+                                            f"bytes {start}-{end}/{size}")],
+                                "backup", cfg["backup_chunk_ms"], BACKUP_CHUNK)
+        except ValueError:
+            pass
+    gen = content.backup_stream(name, size)
+    return Response(200, "application/x-tar", gen, size, headers, "backup",
+                    cfg["backup_chunk_ms"], BACKUP_CHUNK)
+
+
+# ---------------------------------------------------------------------------
+# HTTP server
+
+class TarpitHandler(BaseHTTPRequestHandler):
+    server_version = persona.NGINX_VERSION
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+    recorder = None
+    cfg = None
+    sessions = None
+
+    def version_string(self):
+        return persona.NGINX_VERSION
+
+    def log_message(self, fmt, *args):
+        pass  # quiet; the sealed record is the log
+
+    def _respond(self, resp: Response) -> None:
+        self.send_response(resp.code)
+        self.send_header("Content-Type", resp.ctype)
+        if resp.code not in (204, 304):
+            self.send_header("Content-Length", str(resp.length))
+        self.send_header("Connection", "keep-alive")
+        for k, v in resp.headers:
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command == "HEAD" or resp.code in (204, 304):
+            return
+        drip = resp.drip_ms
+        if drip is None:
+            drip = self.cfg["drip_ms"] if resp.route == "html" else 0
+        cs = resp.chunk_size
+        sent = 0
+        buf = bytearray()
+        try:
+            for chunk in resp.chunks:
+                buf += chunk
+                while len(buf) >= cs:
+                    self.wfile.write(bytes(buf[:cs]))
+                    self.wfile.flush()
+                    buf = buf[cs:]
+                    sent += cs
+                    if drip and sent < resp.length:
+                        time.sleep(drip / 1000)
+            if buf:
+                self.wfile.write(bytes(buf))
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def _serve(self) -> None:
+        started = time.monotonic()
+        path = self.path.split("?", 1)[0]
+        try:
+            resp = handle(self, self.cfg, self.sessions)
+        except Exception:
+            resp = _bytes(nginx.error_page(500, "Internal Server Error"),
+                          "text/html", 500)
+        if resp.code == 302 or resp.code == 301:
+            time.sleep(self.cfg["request_delay_ms"] / 1000)
+        elif resp.route == "html":
+            time.sleep(self.cfg["request_delay_ms"] / 1000)
+        elif resp.route == "json":
+            time.sleep(0.15)
+        self._respond(resp)
+        if self.recorder is not None:
+            self.recorder.record(
+                "http-request", method=self.command, path=path,
+                status=resp.code, peer=self.client_address[0],
+                ua=self.headers.get("User-Agent", ""),
+                bytes=resp.length, route=resp.route,
+                duration_ms=round((time.monotonic() - started) * 1000),
+            )
+
+    def do_GET(self):
+        self._serve()
+
+    def do_HEAD(self):
+        self._serve()
+
+    def do_POST(self):
+        self._serve()
+
+
+class _Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def serve() -> None:
+    cfg = _config()
+    cfg["state"].mkdir(parents=True, exist_ok=True)
+    stats.generate_server_keys(cfg["state"])
+    server_pub = stats.load_public_key(cfg["operator_pub"])
+    recorder = stats.Recorder(
+        server_pub, cfg["state"] / "server-key.pem", cfg["state"] / "records.jsonl"
+    )
+    TarpitHandler.recorder = recorder
+    TarpitHandler.cfg = cfg
+    TarpitHandler.sessions = Sessions(cfg["session_ttl"], cfg["session_max_requests"])
+    with _Server((cfg["host"], cfg["port"]), TarpitHandler) as httpd:
+        print(f"artexpit listening on {cfg['host']}:{cfg['port']}")
+        httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    serve()

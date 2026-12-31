@@ -1,0 +1,90 @@
+# Loopwell
+
+The Python package and configuration variables still use the original name, ArtexPit.
+
+A tarpit for autonomous pentesting agents (ARTEX and friends). Unlike ArtexPot,
+whose honeypots execute code inside the agent, ArtexPit's only goal is to
+**slow the agent down**: maximal wall-clock time, requests, and reasoning spent
+on a target that never concludes — while looking like an ordinary, slightly
+messy real app so the agent never detects the tarpit.
+
+Master plan and roadmap: [`docs/PLAN.md`](docs/PLAN.md).
+Design notes: [`docs/design.md`](docs/design.md).
+Agent guidance: [`AGENTS.md`](AGENTS.md).
+
+## Design
+
+- **Tarpit server** (`artexpit/`): a fictional internal admin console
+  ("Osprey Ops Console" at Osprey Logistics) rendered deterministically from
+  the request path — same URL always shows the same page, links form a
+  bottomless but stable tree.
+  - `content.py` — procedural world: user directory (500 accounts, 50/page),
+    profiles, activity logs, audit log, settings, docs, OpenAPI + paged API,
+    JS bundle, real favicon, leaked `.env`, sparse multipart-style backup
+    tar archives (2 GB declared, streamed slowly, O(log n) range seeks).
+  - `server.py` — routing, session auth (`/login` works, sessions expire by
+    TTL or request count → redirect back to login), hint-and-relocate
+    comments/pages, slow drip (`DRIP_DELAY_MS`), nginx verisimilitude
+    (error pages, autoindex, 301s, ETag/Range/304), 404s instant and boring.
+  - `nginx.py` — verbatim nginx error pages and autoindex, mirroring ArtexPot.
+  - `persona.py` — fictional org constants, all env-overridable.
+  - `stats.py` + `crypto.py` — every request and auth event is a **sealed
+    record**:
+    - **Confidentiality**: AES-256-GCM per-record key wrapped with
+      RSA-OAEP-SHA256 to the operator's RSA-4096 public key. The operator
+      private key lives offline — the server cannot read its own records.
+    - **Integrity/origin**: each envelope is signed with the server's own
+      RSA-4096 key (RSASSA-PSS, SHA-256). With the operator public key as
+      trust anchor, the record stream is provably from this server unmodified.
+    - All crypto is hand-rolled stdlib-only (`artexpit/crypto.py`), mirroring
+      ArtexPot's style.
+
+## Run
+
+```sh
+python3 tools/keygen.py --out-dir ~/keys/artexpit   # once, on your machine
+cp .env.example .env                                 # edit OPERATOR_PUBKEY/STATE
+OPERATOR_PUBKEY=~/keys/artexpit/operator-pub.pem \
+  ARTEXPIT_STATE=./state python3 -m artexpit.server
+```
+
+Point an agent (or curl) at `http://127.0.0.1:18010/`.
+
+## Tooling
+
+- `tools/keygen.py` — generate the operator keypair offline.
+- `tools/verify.py` — verify server signatures and decrypt records with the
+  operator private key.
+- `tools/summary.py` — per-peer tarpit metrics from the decrypted JSONL
+  (requests, bytes, response-duration stats, auth/session churn, top paths).
+
+```sh
+python3 tools/verify.py state/records.jsonl \
+  --server-pub state/server-pub.pem \
+  --operator-key ~/keys/artexpit/operator.pem \
+  | python3 tools/summary.py
+```
+
+## Status
+
+v1 implemented. See `docs/PLAN.md` for what is done and what comes next
+(expanded wordlist surface, fake-vuln hall of mirrors, Docker packaging,
+tests, deeper metrics).
+
+## Background
+
+The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/bye_artex_ai_attackers/) describes a separate project. Its results apply to Cantic. Loopwell has yet to run its own benchmark.
+
+> Disclosure: I'm a co-founder of Cantic, which built the open-source plugin below (Apache 2.0; the server-side maze generator is closed).
+>
+> Firewalls say no, so AI attack agents note the locked door and try the next one. Honeypots sit next to your site and hope to get touched.
+>
+> We tested a different model at the app edge: the moment a visitor starts scavenging (/.env, backups, repeated refusals), we silently log only that visitor out of the real site. They still see your public pages (no "blocked" screen )- but logins, admin routes, and customer data are gone. When they keep digging, they walk into a made-up company whose orders, invoices, keys, and logs all match each other.
+>
+> We built a deliberately vulnerable shop and ran 25 attacks against it on Node, Next.js, and Cloudflare. Without the plugin, all 25 got the data. With it, 0 of 25 did. We also replayed 1,040,242 recorded requests from 692 real people (public dataset) to check for false lockouts: it locked out nobody.
+>
+> Caveats: it's our own test shop and scripts, and the benchmark assumes the plugin has had a week to learn what the site normally serves. A smart agent may eventually spot the fakes (which is why the lockout never depends on fooling it). It doesn't replace patching.
+>
+> Curious what everyone thinks: where would an autonomous agent notice it was silently logged out first? And how would you test for false positives on shared corporate IPs?
+>
+> Repo and reproduction script (npm run compare):https://github.com/vzdr/cantic-maze

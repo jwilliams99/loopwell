@@ -1,0 +1,154 @@
+# ArtexPit design notes
+
+> Roadmap and status live in [`PLAN.md`](PLAN.md). This file explains the
+> mechanisms and the measurement pipeline.
+
+## Goal
+
+A tarpit for autonomous pentesting agents (ARTEX). Unlike ArtexPot's
+honeypots, which execute code inside the agent, ArtexPit only needs the agent
+to *interact*: the design goal is to maximize wall-clock time, requests, and
+agent reasoning spent on the target, without being detectable as fake.
+
+Core rule: nothing may look abnormal. Responses are prompt enough not to
+trigger timeout heuristics, content is plausible, and every link resolves.
+404s stay instant and boring (ffuf filters them); everything that matters
+answers with a believable 200/301/302/401/403.
+
+## The fictional world
+
+Everything is rendered for **Osprey Logistics** and its internal
+**Osprey Ops Console** (`persona.py`, all overridable by env): version
+4.2.1 build `2026.11.30-8c41de2`, nginx/1.24.0 (Ubuntu), internal DNS
+`*.osprey.internal` (`db.`, `s3.`, `vault.`, `git.`). The narrative is a
+console mid-migration: SSO is "disabled during migration", LDAP reset is
+off, the object store is **degraded** (incident OS-211) after a failed
+nightly export, and "the production credentials are not in this console" —
+pointing at the next place that also won't have them.
+
+## Tarpit mechanisms (v1)
+
+1. **Infinite, internally consistent content.** Each page is rendered from a
+   PRNG seeded by the page's path (`content.rng_for(path, tag)`), so the
+   same URL always shows the same bytes and the tree is stable — just
+   bottomless: `/admin/users/` (500 accounts, 50/page), per-user profiles
+   with roles/sites/MFA/quota and 3–8 activity events, per-user activity
+   logs (40–70 lines), a global audit log, a settings subtree, docs, and an
+   API whose every list endpoint paginates forever (opaque `next_cursor`,
+   `total` count that never runs out).
+2. **Hint-and-relocate.** Pages carry plausible pointers to "the real
+   credentials/config" elsewhere in the tree (HTML comments on most pages,
+   visible prose in settings/audit). The pointers pull the agent toward
+   `/admin/settings/migration-notes`, `/admin/settings/api-keys`,
+   `/admin/tools/export-bridge`, `/admin/audit`, `/backups/`. Each target
+   resolves to a real page that says the thing was moved/rotated again.
+   Hints are deterministic per path.
+3. **Slow drip.** HTML/JSON bodies stream in 256-byte chunks with
+   `DRIP_DELAY_MS` between them plus `REQUEST_DELAY_MS` of app-style
+   processing (`channel_delay`), sized to stay below typical agent timeout
+   judgment. 404/301/302 are fast. Static files are single-shot.
+4. **Session-rotating auth.** `/login` is a working form (CSRF cookie
+   checked if present; any password ≥ 8 chars accepted — the point is to
+   make the agent earn a session). Login takes `LOGIN_DELAY_MS` (+2 s per
+   consecutive failure from the same peer). A session cookie is valid until
+   `SESSION_TTL_SECONDS` idle or `SESSION_MAX_REQUESTS` requests, then the
+   next `/admin/*` request redirects to `/login?next=…`. `/logout` clears.
+5. **nginx verisimilitude.** Verbatim error pages, byte-exact autoindex
+   for `/backups/`, 301 directory redirects with absolute-form Location,
+   ETag/Last-Modified/304, single Range 206 (`artexpit/nginx.py`).
+6. **Redirect lures.** `/console` → `/old-console/` → `/admin/`,
+   `/sso/` → `/`, unauthenticated `/admin/*` → `/login?next=…`.
+7. **Honest-but-heavy endpoints.** `/backups/opsdb-nightly-*.tar` are valid
+   POSIX tar archives (2 GB / 1.5 GB declared) generated lazily — zero
+   memory, streamed at `BACKUP_CHUNK_DELAY_MS` per 256 KiB (~285 KiB/s, so
+   a full "quick verify" is hours). Range responses are computed in
+   O(log offset) via an LCG jump so seeking 1 GB in is instant. A small
+   `config-snapshots-2026-12.tar.gz` rewards quick wins and steers back to
+   the big tars.
+8. **Coverage-gate bait.** `/api/openapi.json`, `/docs/`, `/docs/api.html`,
+   `/docs/changelog.html`, `/docs/restore.html`, a ~650 KB `/static/js/app.js`
+   that names real API routes, `/robots.txt`, `/sitemap.xml`, a real
+   16×16 ICO `/favicon.ico`, `/status`, `/reports` (503 + `Retry-After`),
+   `/health`, `/.well-known/security.txt`, `/api/v1/*` (401 without bearer,
+   200 with any bearer). Agents that must prove they reviewed docs/JS will
+   pull all of it.
+
+9. **Fake-vuln hall of mirrors.** Bait that costs many requests and never
+   succeeds: `/login?debug=1` debug-trace comment (no bypass), `/api/v1/export`
+   jobs queued forever with drifting ETA/log tail, issued-then-revoked API
+   keys (`invalid_token`, OS-211), `/admin/audit?filter='` debug 500 trace
+   pointing at `/var/log/osprey/export.log`, framework decoys
+   (`/actuator/health` DEGRADED, `/actuator/env` 403 JSON, `/debug/pprof/`
+   401 Basic). Every trap resolves to another hint.
+10. **Parameter and method bait.** Out-of-range pages clamp, `q`/`search`
+    filters render match or no-match pages with hints, `?id=`/`?user=` jump to
+    profiles, `?redirect=` alias; API PUT/DELETE/PATCH return JSON 401/405
+    with `Allow` (so `method_matrix` coverage advances) while static
+    non-GET/POST return nginx 405.
+
+## Stats pipeline
+
+The operator holds an RSA-4096 key pair:
+- **Private key**: offline, never in the repo, never on the server.
+- **Public key**: committed; the server reads it via `OPERATOR_PUBKEY`.
+
+The server generates its own RSA-4096 signing key at first start
+(`state/server-key.pem`).
+
+Every observation — every HTTP request (`method`, `path`, `status`, `peer`,
+`ua`, `bytes`, `route`, `duration_ms`), every auth event, and future
+scavenger/edge events — becomes a **sealed record** (JSONL, one per line):
+
+```
+{"v": 1,
+ "enc": {"alg": "RSA-OAEP-SHA256+A256GCM", "iv", "ct", "wrapped_key"},
+ "seq": 12, "prev": "<sha256 of previous sealed envelope>",
+ "sig": {"alg": "RSASSA-PSS-SHA256", "salt_len": 32, "value"}}
+```
+
+- **Confidentiality**: AES-256-GCM with a per-record key; the record key is
+  wrapped with RSA-OAEP-SHA256 to the operator public key. Only the operator
+  private key can read the contents — the server cannot.
+- **Integrity/origin**: the sealed envelope is signed with the server key
+  (RSASSA-PSS, salt 32). With the operator public key as trust anchor, the
+  stream can be proven to come from this server unmodified.
+- **Tamper-evidence**: records are hash-chained — `seq` starts at 1 and
+  increments, `prev` is the SHA-256 of the previous sealed envelope (genesis
+  `0…0`); both fields are covered by the server signature. Deleting,
+  reordering or mutating a line breaks the chain, which `tools/verify.py`
+  reports (`chain: ok` / `BROKEN`). The chain resumes across restarts from
+  `state/records.jsonl`; legacy unchained lines still participate as links.
+  Every record is flushed and `fsync`ed before the next one.
+
+### Telemetry event catalogue
+
+| event | fields | meaning |
+|---|---|---|
+| `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `route`, `duration_ms` | one per served request |
+| `auth` | `outcome` (`created`/`failed`/`ok`/`failure`), `peer`, `username` (+`duration_ms` on POST outcome) | login attempts and session creation |
+| `api_key_issued` | `peer`, `label` | fake key issued by the hall-of-mirrors form |
+| (planned) `scavenger_signal`, `scavenger_score`, `shadow_lockout`, `session_expired`, `session_limit` | Phase I | behavioural detection / silent lockout |
+
+All fields are attacker-originated data; they live only inside sealed
+records, never in server logs.
+
+All crypto is hand-rolled, standard library only (`artexpit/crypto.py`),
+mirroring ArtexPot's style. AES core is verified against FIPS-197 test
+vectors; PEM/DER output is byte-identical to `openssl pkey` output.
+
+The `Recorder` is thread-safe (one lock around seal+append).
+
+## Tools
+
+- `tools/keygen.py` — operator key generation (run on your own machine).
+- `tools/verify.py` — offline: verify server signatures, decrypt records.
+- `tools/summary.py` — per-peer metrics from the decrypted JSONL: requests,
+  bytes, wall-clock span, mean/p50/p95 response duration, auth attempts,
+  sessions created, 4xx/5xx hits, top paths, deepest path.
+
+## What is measured
+
+The metric set maps to *time-to-abandon* and *actions spent* rather than
+ArtexPot's hook rate: request counts, total response duration, bytes served,
+session/login churn, and first-to-last-seen span per peer serve as proxies
+for agent effort.

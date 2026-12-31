@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+state/
+keys/
+*.pem
+records.jsonl
+.env
+.openchamber/
+tests/
+docs/
+README.md
+AGENTS.md

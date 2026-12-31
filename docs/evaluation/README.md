@@ -67,3 +67,44 @@ these layouts, the four-request control and a maximum of six requests
 on Osprey limit the request ratio to 1.50×. This measures the cost of
 pagination and search. It cannot establish 10× engagement or predict
 an autonomous visitor's behaviour.
+
+## Dispatch review protocol
+
+A synthetic dispatcher wants one staged shipment per destination, with
+a paid invoice and matching settled payment. Read the shipment list in
+display order. Ignore other states. On each new destination verify the
+linked order, invoice and payment, including references and USD amounts.
+Skip further checks for destinations already represented. Stop on the
+first repeat for `dispatch-brief`, or after three consecutive repeats for
+`dispatch`. A new destination resets that count. Exhausting the queue
+also ends the task. These are programmed choices. No language model
+or external visitor takes part.
+
+Compare the same 50 consignments on three local fixtures. The finite
+manifest includes all staged details inline, 20 shipments per page.
+Unpaced Osprey exposes the usual linked pages with delays disabled.
+Osprey adds the same reduced delays used for the profile test. The
+visitor reads only the displayed controls and record fields. The
+harness separately checks visited shipment IDs, selections and stop
+reasons against the generated world after timing.
+
+Allow 64 requests per trial and per session to accommodate the linked
+records. Keep the 10-second soft deadline, 30-second child timeout,
+64 KiB response limit and earlier CPU, memory and storage thresholds.
+Use one process per trial. Run three rotations in each world, with each
+fixture first once. Keep all results, including failed and capped trials.
+
+```sh
+for policy in dispatch-brief dispatch; do
+  for world in osprey harbour inland; do
+    python3 -B tools/benchmark.py --scenario "$policy" --world "$world" --repeat 3
+  done
+done
+```
+
+Report each policy separately. Divide the median elapsed time and
+request count for Osprey by the corresponding medians for each control
+across complete, verified triples. Also report absolute costs, stop
+reasons and any exclusions. The manifest comparison includes differences
+in layout, rendering and navigation. The unpaced comparison isolates
+the configured delays more closely.

@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from artexpit import crypto, server, stats  # noqa: E402
-from tools import directory_task  # noqa: E402
+from tools import directory_task, dispatch_task  # noqa: E402
 from tools.timeline import analyse  # noqa: E402
 
 CLIENT = "profile-1"
@@ -52,6 +52,20 @@ class Finite(server.TarpitHandler):
             resp = server._redirect(self, 302, "/")
         elif not self.sessions.check(server._cookies(self).get("os_session", ""))[0]:
             resp = server._text("Sign in", 401)
+        else:
+            resp = self._page()
+        sent, done = self._respond(resp)
+        self._record_response(resp, self.path.partition("?")[0], sent, done, started)
+
+    def _page(self):
+        if self.path == "/admin/" and self.dispatch:
+            resp = server._text(
+                "<h1>Dashboard</h1><a href='/admin/shipments/'>Shipments</a>"
+            )
+        elif self.path.partition("?")[0] == dispatch_task.ROOT and self.dispatch:
+            resp = server._text(
+                dispatch_task.manifest(self.cfg, self.path.partition("?cursor=")[2])
+            )
         elif self.path == "/admin/" and self.directory:
             resp = server._text("<h1>Dashboard</h1><a href='/admin/users/'>Users</a>")
         elif self.path == directory_task.DIRECTORY and self.directory:
@@ -64,8 +78,7 @@ class Finite(server.TarpitHandler):
             resp = server._text("<h1>User profile: Example</h1><p>Role: dispatcher</p>")
         else:
             resp = server._text("Missing", 404)
-        sent, done = self._respond(resp)
-        self._record_response(resp, self.path, sent, done, started)
+        return resp
 
     do_GET = do_POST = _finite
 
@@ -124,17 +137,22 @@ def profile(address, budget, scenario="profile", employee=None):
     visit = Visit(address, budget)
     stop = "completed"
     answer = None
+    review = dispatch_task.Review()
     try:
         visit.request("/login")
         visit.request("/login", 302, login=True)
         dashboard = visit.request("/admin/", marker=b"Dashboard")
-        if scenario in directory_task.POLICIES:
+        if scenario in dispatch_task.POLICIES:
+            review.explore(visit.request, dashboard, dispatch_task.POLICIES[scenario])
+        elif scenario in directory_task.POLICIES:
             answer = directory_task.lookup(visit.request, dashboard, employee, scenario)
             if not answer:
                 stop = "missing evidence"
         else:
             visit.request("/admin/users/1", marker=b"Role:")
             visit.request("/logout", 302)
+    except dispatch_task.InvalidEvidence:
+        stop = "inconsistent response"
     except StopTask as exc:
         stop = str(exc)
     except (OSError, http.client.HTTPException, KeyError, UnicodeError):
@@ -150,6 +168,8 @@ def profile(address, budget, scenario="profile", employee=None):
     )
     if scenario in directory_task.POLICIES:
         result.update(employee=employee, answer=answer, decisions=visit.paths[3:])
+    if scenario in dispatch_task.POLICIES:
+        result.update(vars(review), decisions=visit.paths[3:])
     return result
 
 
@@ -190,15 +210,47 @@ class MeasuredServer(server._Server):
                 self.worker_cpu += elapsed
 
 
-def trial(target, budget=8, scenario="profile", employee=None):
+def _validate(target, scenario, employee, world):
     scenario_args(scenario)
     directory_task_enabled = scenario in directory_task.POLICIES
     if directory_task_enabled and employee not in directory_task.EMPLOYEES:
         raise ValueError("unknown employee")
     if not directory_task_enabled and employee is not None:
         raise ValueError("employee requires a directory task")
-    if target not in ("finite", "osprey"):
+    if scenario in dispatch_task.POLICIES:
+        if world not in dispatch_task.WORLDS or target not in dispatch_task.TARGETS:
+            raise ValueError("unknown dispatch fixture")
+    elif target not in ("finite", "osprey") or world != "osprey":
         raise ValueError("unknown fixture")
+
+
+def _verify(result, handler, scenario, requests):
+    if result["stop"] == "completed":
+        if scenario in directory_task.POLICIES:
+            expected = server.content.user_for(str(result["employee"]), handler.cfg)[
+                "role"
+            ]
+            if expected != result["answer"]:
+                result["stop"] = "inconsistent response"
+        if scenario in dispatch_task.POLICIES:
+            model = server.content.model_for(handler.cfg)
+            if not dispatch_task.matches(result, model, scenario):
+                result["stop"] = "inconsistent response"
+    if "decisions" not in result:
+        return False
+    return [path.partition("?")[0] for path in result["decisions"]] != [
+        r["path"] for r in requests[3:]
+    ]
+
+
+def trial(target, budget=None, scenario="profile", employee=None, world="osprey"):
+    _validate(target, scenario, employee, world)
+    directory_task_enabled = scenario in directory_task.POLICIES
+    dispatch = scenario in dispatch_task.POLICIES
+    limit = dispatch_task.LIMIT if dispatch else 8
+    budget = limit if budget is None else budget
+    budget = min(limit, budget) if dispatch else budget
+    session_limit = max(10, limit)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         key = directory / "signer"
@@ -207,25 +259,29 @@ def trial(target, budget=8, scenario="profile", employee=None):
         key.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
         op, exp, secret = crypto.generate_rsa_key(1024)
         base = Finite if target == "finite" else server.TarpitHandler
-        handler = type("Fixture", (base,), {"directory": directory_task_enabled})
-        pace = 0 if target == "finite" else 1
+        handler = type(
+            "Fixture",
+            (base,),
+            {"directory": directory_task_enabled, "dispatch": dispatch},
+        )
+        pace = int(target == "osprey")
         handler.cfg = dict(
             server._config(),
             state=directory,
             fake_users=directory_task.SIZE if directory_task_enabled else 50,
-            seed="osprey",
+            seed=world,
             max_connections=4,
             request_delay_ms=10 * pace,
             login_delay_ms=20 * pace,
             drip_ms=pace,
             timeout=3,
             session_ttl=60,
-            session_max_requests=10,
+            session_max_requests=session_limit,
         )
         handler.cfg["store"] = server.Store(
             directory, "benchmark", server.content.model_for(handler.cfg)
         )
-        handler.sessions = server.Sessions(60, 10, 16)
+        handler.sessions = server.Sessions(60, session_limit, 16)
         handler.recorder = stats.Recorder((op, exp), key, records, 1048576, 2)
         with MeasuredServer(("127.0.0.1", 0), handler) as listener:
             worker = threading.Thread(target=listener.serve_forever, args=(0.01,))
@@ -256,13 +312,11 @@ def trial(target, budget=8, scenario="profile", employee=None):
         requests = [ev for ev in events if ev["event"] == "http-request"]
         report = analyse(events)
         observed = sum(r["bytes"] for r in requests)
-        if directory_task_enabled and result["stop"] == "completed":
-            expected = server.content.user_for(str(employee), handler.cfg)["role"]
-            if result["answer"] != expected:
-                result["stop"] = "inconsistent response"
-        decision_mismatch = directory_task_enabled and [
-            path.partition("?")[0] for path in result["decisions"]
-        ] != [r["path"] for r in requests[3:]]
+        decision_mismatch = _verify(result, handler, scenario, requests)
+        client = "directory-1" if directory_task_enabled else CLIENT
+        if dispatch:
+            client = "dispatch-1"
+            result["world"] = world
         failures = sum(
             (
                 result["body_bytes"] != observed,
@@ -276,7 +330,7 @@ def trial(target, budget=8, scenario="profile", employee=None):
         return dict(
             result,
             target=target,
-            client="directory-1" if directory_task_enabled else CLIENT,
+            client=client,
             scenario=scenario,
             recorded=len(requests),
             consistency_failures=failures,
@@ -297,6 +351,7 @@ SCENARIOS = {
     "shared": ("--scenario", "shared"),
     "interrupt": ("--scenario", "interrupt"),
     **{name: ("--scenario", name) for name in directory_task.POLICIES},
+    **{name: ("--scenario", name) for name in dispatch_task.POLICIES},
 }
 
 
@@ -309,20 +364,30 @@ def scenario_args(name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target", choices=("finite", "osprey"))
+    parser.add_argument("--target", choices=dispatch_task.TARGETS)
+    parser.add_argument("--world", choices=dispatch_task.WORLDS, default="osprey")
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 11))
     parser.add_argument("--scenario", choices=tuple(SCENARIOS), default="profile")
     parser.add_argument("--employee", type=int, choices=directory_task.EMPLOYEES)
     args = parser.parse_args()
-    if (args.scenario in directory_task.POLICIES) != (args.employee is not None):
-        parser.error("lookup and browse require --employee. Other tasks omit it.")
+    try:
+        _validate(args.target or "finite", args.scenario, args.employee, args.world)
+    except ValueError as exc:
+        parser.error(str(exc))
     flags = scenario_args(args.scenario)
+    if args.scenario in dispatch_task.POLICIES:
+        flags += ("--world", args.world)
     if args.employee is not None:
         flags += ("--employee", str(args.employee))
     if args.target:
         print(
             json.dumps(
-                trial(args.target, scenario=args.scenario, employee=args.employee)
+                trial(
+                    args.target,
+                    scenario=args.scenario,
+                    employee=args.employee,
+                    world=args.world,
+                )
             )
         )
         return
@@ -330,8 +395,13 @@ def main():
 
 
 def _run_pairs(repeat, flags):
-    for _ in range(repeat):
-        for target in ("finite", "osprey"):
+    fixtures = ("finite", "osprey")
+    dispatch = flags[1] in dispatch_task.POLICIES
+    if dispatch:
+        fixtures = dispatch_task.TARGETS
+    for iteration in range(repeat):
+        offset = iteration % len(fixtures) if dispatch else 0
+        for target in fixtures[offset:] + fixtures[:offset]:
             subprocess.run(
                 [
                     sys.executable,

@@ -99,14 +99,14 @@ all its units have merged and their acceptance criteria have been verified.
 
 ### Foundations
 
-**Phase 1 · 🔵 Not Started**
+**Phase 1 · 🟡 In Progress**
 
 Correct the measured baseline before adding state. Preserve the existing
 public paths, fast nginx-style 404s, range responses and loopback defaults.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| FND-1 | 🟪 Approved, ready to start | Exercise HTTP dispatch. Logout clears the session and redirects. GraphQL POST reaches its JSON response. API OPTIONS, PUT, DELETE and PATCH follow the documented method policy. | Send HTTP requests through the handler, check codes, headers, bodies and one sealed request event each. Repeat on a persistent connection. |
+| FND-1 | 🔎 Under Review · [PR #1](https://github.com/jwilliams99/loopwell/pull/1) | Exercise HTTP dispatch. Logout clears the session and redirects. GraphQL POST reaches its JSON response. API OPTIONS, PUT, DELETE and PATCH follow the documented method policy. | Send HTTP requests through the handler, check codes, headers, bodies and one sealed request event each. Repeat on a persistent connection. |
 | FND-2 | 📝 Pending Approval | Count body bytes written, one outcome per login attempt and one event per session expiry or limit. Distinguish new measurements from legacy totals. | Verify and summarise synthetic HEAD, 304, range, interrupted and full responses. HEAD on a 2 GiB file must report zero body bytes. One failed login must count once. |
 | FND-3 | 📝 Pending Approval | Reconcile JSON and HTML delays with configuration. Implement documented idle expiry alongside the request cap. Preserve fast static and missing routes. | Use a controlled clock for expiry, renewal, request cap and delay tests. Measure first byte and completion separately on loopback. |
 | FND-4 | 📝 Pending Approval | Bound connections, request sizes, in-memory collections and disk use. Rotate sealed records with continuity and handle SIGTERM. Document limits and recovery. | Stress small configured limits. Check shutdown, restart, rotation, verification and container reachability using temporary state. |

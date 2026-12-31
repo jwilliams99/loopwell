@@ -1,0 +1,136 @@
+"""Single-simulation SQLite store. No network, credentials or HTTP data."""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+from .world import World
+
+# Ordered pairs of upgrade and downgrade statements. Append only.
+MIGRATIONS = (
+    (
+        (
+            """CREATE TABLE identity (
+            id INTEGER PRIMARY KEY CHECK(id=1), scope TEXT NOT NULL,
+            generator INTEGER NOT NULL, fingerprint TEXT NOT NULL,
+            revision INTEGER NOT NULL DEFAULT 0
+        )""",
+            """CREATE TABLE accounts (
+            id INTEGER PRIMARY KEY,
+            guest TEXT NOT NULL UNIQUE CHECK(length(guest)=64),
+            role TEXT NOT NULL
+        )""",
+        ),
+        ("DROP TABLE accounts", "DROP TABLE identity"),
+    ),
+    (
+        (
+            """CREATE TABLE preferences (
+            account INTEGER PRIMARY KEY REFERENCES accounts(id),
+            density TEXT NOT NULL CHECK(density IN ('compact','comfortable')),
+            revision INTEGER NOT NULL
+        )""",
+        ),
+        ("DROP TABLE preferences",),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class Account:
+    id: int
+    role: str
+
+
+class Store:
+    def __init__(self, root: Path, scope: str, world: World, max_pages=4096):
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", scope):
+            raise ValueError("invalid simulation identifier")
+        self.path = root / f"world-{scope}.sqlite3"
+        self.scope = scope
+        self.world = world
+        self.max_pages = int(max_pages)
+        if self.max_pages < 32:
+            raise ValueError("database limit must be at least 32 pages")
+        self.migrate(len(MIGRATIONS))
+
+    @contextmanager
+    def _transaction(self, *, write=False):
+        conn = sqlite3.connect(self.path, isolation_level=None, timeout=3)
+        try:
+            conn.execute("PRAGMA foreign_keys=ON")
+            if (
+                conn.execute(f"PRAGMA max_page_count={self.max_pages}").fetchone()[0]
+                > self.max_pages
+            ):
+                raise ValueError("database exceeds limit")
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield conn
+            conn.commit()
+        finally:
+            conn.close()
+
+    def version(self):
+        with self._transaction() as db:
+            return db.execute("PRAGMA user_version").fetchone()[0]
+
+    def migrate(self, target):
+        if not 0 <= target <= len(MIGRATIONS):
+            raise ValueError("unknown migration")
+        with self._transaction(write=True) as db:
+            current = db.execute("PRAGMA user_version").fetchone()[0]
+            identity = self.scope, self.world.version, self.world.identity
+            if not 0 <= current <= len(MIGRATIONS):
+                raise ValueError("incompatible schema")
+            if current:
+                saved = db.execute(
+                    "SELECT scope,generator,fingerprint FROM identity WHERE id=1"
+                ).fetchone()
+                if saved != identity:
+                    raise ValueError("incompatible simulation, generator or seed")
+            elif db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+            ).fetchone():
+                raise ValueError("unrecognised database")
+            while current != target:
+                forward = current < target
+                index = current if forward else current - 1
+                for statement in MIGRATIONS[index][0 if forward else 1]:
+                    db.execute(statement)
+                current += 1 if forward else -1
+                if forward and current == 1:
+                    db.execute(
+                        "INSERT INTO identity(id,scope,generator,fingerprint) VALUES(1,?,?,?)",
+                        identity,
+                    )
+                db.execute(f"PRAGMA user_version={current}")
+
+    @staticmethod
+    def _account(db, guest):
+        if not re.fullmatch("[0-9a-f]{64}", guest):
+            raise ValueError("expected generated visitor reference")
+        row = db.execute(
+            "SELECT id,role FROM accounts WHERE guest=?", (guest,)
+        ).fetchone()
+        return Account(*row) if row else None
+
+    def lookup(self, guest):
+        with self._transaction() as db:
+            return self._account(db, guest)
+
+    def provision(self, guest):
+        with self._transaction(write=True) as db:
+            if existing := self._account(db, guest):
+                return existing
+            index = db.execute("SELECT COALESCE(MAX(id),0)+1 FROM accounts").fetchone()[
+                0
+            ]
+            if index > self.world.size:
+                raise OverflowError("account limit")
+            role = self.world.get("users", str(index))["role"]
+            db.execute("INSERT INTO accounts VALUES(?,?,?)", (index, guest, role))
+            return Account(index, role)

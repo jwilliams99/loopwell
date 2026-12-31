@@ -219,3 +219,12 @@ the second, when present, is an auditor. Roles belong to generated records.
 IDs are stable across seeds so the simulation must also check world identity.
 Lookup generates only the requested group. Use full snapshots on small
 fixtures only. Supported sizes are 1–10,000 employees.
+
+### Account persistence
+
+The SQLite access layer owns transactions and ordered migrations. Version 1
+stores the scope and world fingerprint with generated accounts. Version 2
+adds per-account display preferences. CI exercises both directions, including
+upgrading a database that already contains an account. Creation serialises
+the lookup and allocation of the next employee. The employee supplies the
+role. A simulation has at most one account per generated employee.

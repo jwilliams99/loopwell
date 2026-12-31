@@ -117,25 +117,25 @@ public paths, fast nginx-style 404s, range responses and loopback defaults.
 
 ### World
 
-**Phase 2 · 🟡 In Progress**
+**Phase 2 · 🟢 Complete**
 
 Start with a single Osprey organisation. No template framework in this phase.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
 | WRL-1 | ✅ Complete · [PR #8](https://github.com/jwilliams99/loopwell/pull/8) | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
-| WRL-2 | 🔎 Under Review · [PR #9](https://github.com/jwilliams99/loopwell/pull/9) | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
+| WRL-2 | ✅ Complete · [PR #9](https://github.com/jwilliams99/loopwell/pull/9) | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
 
 ### Accounts
 
-**Phase 3 · 🔵 Not Started**
+**Phase 3 · 🟡 In Progress**
 
 Keep account persistence separate from authentication secrets. Use a
 simulation-specific identifier independent of the visitor's IP.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| ACC-1 | 🟪 Approved, awaiting start | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
+| ACC-1 | 🔎 Under Review · [PR #10](https://github.com/jwilliams99/loopwell/pull/10) | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
 | ACC-2 | 🟪 Approved, awaiting start | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
 
 ### Interactions

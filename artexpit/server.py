@@ -35,6 +35,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 
 from . import content, nginx, persona, stats
+from .storage import Store
 
 CHUNK = 256
 BACKUP_CHUNK = 262144  # 256 KiB
@@ -60,7 +61,9 @@ def _config() -> dict:
         "capacity": int(env("STATE_CAPACITY", "1024")),
         "segment_bytes": int(env("RECORD_SEGMENT_BYTES", "16777216")),
         "segments": int(env("RECORD_SEGMENTS", "8")),
+        "simulation": env("SIMULATION_ID", "default"),
         "seed": env("WORLD_SEED", "osprey"),
+        "db_pages": int(env("DATABASE_MAX_PAGES", "4096")),
         "fake_users": int(env("FAKE_USERS", "500")),
     }
 
@@ -956,6 +959,7 @@ def serve() -> None:
         server_pub, cfg["state"] / "server-key.pem", cfg["state"] / "records.jsonl",
         cfg["segment_bytes"], cfg["segments"],
     )
+    cfg["store"] = Store(cfg["state"], cfg["simulation"], content.model_for(cfg), cfg["db_pages"])
     TarpitHandler.recorder = recorder
     TarpitHandler.cfg = cfg
     TarpitHandler.sessions = Sessions(cfg["session_ttl"], cfg["session_max_requests"],

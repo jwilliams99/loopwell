@@ -116,8 +116,8 @@ Recheck version-dependent assumptions when establishing the benchmark.
 | Container files | A single standalone service with a state volume and a read-only operator public key mount. |
 
 The generator shares linked records across HTML, JSON and backup manifests. Login tokens and job IDs change at
-runtime. A restart clears sessions and jobs. There is no persistent business
-database, site template system or upstream adapter.
+runtime. A restart clears sessions and jobs. The SQLite store holds scoped account data.
+There is no site template system or upstream adapter.
 
 [FND-2 merged](https://github.com/jwilliams99/loopwell/pull/2). It separates
 body writes and login attempts from legacy records and counts each observed
@@ -143,7 +143,7 @@ not measure network latency, Docker behaviour or agent performance.
 
 **Phase 1 is complete.** HTTP dispatch, metrics, idle expiry, bounded storage
 and the versioned record format are covered by tests. See the [corrected
-baseline](evaluation/README.md). Phase 2 connects the generated records to the views. The observations in section 4 describe the original baseline.
+baseline](evaluation/README.md). Phase 2 is complete. Phase 3 adds scoped accounts. The observations in section 4 describe the original baseline.
 
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.

@@ -15,9 +15,9 @@ The [standalone Osprey simulator](ai-planning/stateful_osprey.md) works
 locally. Its accounts, SQLite state, linked records, exports and sealed
 telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
 Distribution remains blocked.
-[CI enforcement and the image follow-up](../README.md#developer-checks)
-share a 14 January 2027 deadline. The image remains local until the fixes
-are verified. Release timing depends on the checks below.
+The first four preview PRs are merged. The [CI checks](../README.md#developer-checks)
+are blocking. The next step is dependency management. Recheck the local
+image by 14 January 2027 and verify fixes before distribution.
 
 ## Release milestones
 

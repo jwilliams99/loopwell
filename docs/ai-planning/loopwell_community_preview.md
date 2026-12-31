@@ -11,13 +11,13 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Phase 1 is under way.** The first deadline is **14 January 2027**.
-jwilliams99 owns the [advisory period and image review](../../README.md#developer-checks).
-Complete phase 1 by then. If either obligation slips, keep distribution
-on hold and record the blocker and owner. Do not silently extend the deadline.
+**Phase 1 is complete.** Next is REL-5, the dependency controls needed
+before replacing the record library. Keep the image local. The
+[image review](../image-review.md) leaves two SQLite advisories open.
+jwilliams99 owns the follow-up by **14 January 2027**.
 
 The owner approved implementation through independently reviewed PRs.
-Units on hold await the previous unit’s merge and verification.
+Each unit follows the previous unit’s merge and verification.
 Licence adoption and distribution require separate decisions.
 
 ## Pre-implementation gates
@@ -59,9 +59,10 @@ settings. A schema or record-format change would require a revised plan.
 
 ## Phase 1 — resolve release blockers
 
-**🟡 In Progress** · Work through the rows in order. Capture the initial
-findings before applying fixes. Record an owner and expiry for any
-authorised exception in the README.
+**🟢 Complete** · 2026-12-31 15:08 Australia/Sydney. All four PRs merged
+after independent review and ten successful hosted jobs on each final
+revision. The local-only image decision satisfies the review requirement.
+Distribution still requires verified fixes and release approval.
 
 The Python 3.12 baseline before REL-2 was 12 Ruff findings, 13 files
 requiring Black, nine requiring isort, 24 type errors and two unused
@@ -78,19 +79,23 @@ both Ruff and Radon against the complexity limit of ten.
 REL-4 makes the remaining workflow checks blocking. The [developer checks](../../README.md#developer-checks)
 describe how to repeat the coverage comparison. A controlled failure
 exercise checked that a genuine loss fails even after both suites repeat.
-Repository settings remain unchanged.
+The final local run passed all 127 tests. Hosted PR coverage rose from
+2,694 to 2,698 covered statements out of 3,042. Repository settings
+remain unchanged.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | ✅ Complete | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
 | [REL-2](https://github.com/jwilliams99/loopwell/pull/29) | ✅ Complete | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
 | [REL-3](https://github.com/jwilliams99/loopwell/pull/30) | ✅ Complete | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
-| [REL-4](https://github.com/jwilliams99/loopwell/pull/31) | 🔎 Under Review | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
+| [REL-4](https://github.com/jwilliams99/loopwell/pull/31) | ✅ Complete | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
 
 ## Phase 2 — protect existing installations
 
-**🔵 Not Started** · Begin after phase 1. Keep the runtime standard-library
-only until the dependency controls land.
+**🔵 Not Started** · Keep the runtime standard-library only until the
+dependency controls land. REL-5 awaits the owner’s decision on updating
+the [standard-library rule](../../AGENTS.md#conventions-keep-these) to allow
+reviewed, locked and audited packages.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|

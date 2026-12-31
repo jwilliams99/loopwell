@@ -203,6 +203,20 @@ login window between in-process tests. Isolate the tests, check each
 adjacent pair uses the same employee and verify both failure cases.
 Measurements already ran in separate processes with fresh state.
 
+### Voluntary exploration
+
+**Phase 5 follow-up · 🟡 In Progress** · Approved by jwilliams99 on
+31 December 2026. Reuse the loopback visitor, generated consignments,
+sealed instrumentation and cost limits. A synthetic dispatcher collects
+one settled staged consignment per destination. Clients may stop when
+new destinations become scarce. Neither visitor can modify a shipment
+or follow arbitrary URLs. No access to external sites or real accounts.
+
+| Unit | Status | Scope and acceptance criteria | Required validation |
+|---|---|---|---|
+| EVAL-5 | 🔎 Under Review · [PR #21](https://github.com/jwilliams99/loopwell/pull/21) | Compare a compact manifest with the same records on linked pages, with and without delays. Stop on evidence, diminishing returns, exhaustion or a safety limit. | Independently verify choices, linked IDs, amounts and stop reasons. Reject foreign or missing links, loops and inconsistent evidence. Reconcile sealed requests. |
+| EVAL-6 | 🟪 Approved, awaiting start | Run matched trials and publish the evidence, costs, limits and decision. | Rotate fixture order. Separate voluntary stops from caps. Recompute ratios, matches and resource use from raw observations. |
+
 ### Templates
 
 **Phase 6 · 🔵 Not Started**

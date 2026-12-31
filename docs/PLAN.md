@@ -13,7 +13,9 @@ The [standalone follow-up](ai-planning/stateful_osprey.md#standalone-follow-up)
 reduced runtime privileges and measured [directory navigation](evaluation/directory.md).
 Both visitor policies made 1.25× as many requests at the median.
 This bounded task cannot establish the 10× goal.
-Further templates and any upstream work remain on hold.
+The [dispatch evaluation](ai-planning/stateful_osprey.md#voluntary-exploration)
+compares voluntary exploration against a compact manifest and a second
+control with delays disabled. Further templates and upstream work remain on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)
 owns the merge units, validation and approval record. Section 5 maps the

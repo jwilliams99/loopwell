@@ -238,7 +238,7 @@ under `/api/v1/history`.
 ### Snapshots and offline reset
 
 Dispatchers can create exports at `/admin/exports` or POST to
-`/api/v1/export`. A successful creation returns 201. Keep the returned
+`/api/v1/export`. The API returns 201. The form redirects to the export list. Keep the returned
 status URL. The signed-in creator can reopen it after restart. The data
 link pages through shipment rows for that revision. The archive link
 streams a synthetic 2 GiB tar with a matching manifest. Request only
@@ -252,3 +252,16 @@ same exported environment as the server, for example
 This command is destructive for that simulation. It preserves the generator
 identity, other simulations, server keys and sealed telemetry. Restart the
 service afterwards. There is no online simulation reset endpoint.
+
+### Session measurements
+
+Pipe the verified, decrypted JSONL to `python3 -B tools/timeline.py` on
+the offline operator machine. It reports request spans, counts, body
+bytes, distinct paths, observed path transitions and gaps per session.
+Keep this output private. Unassigned requests remain separate. Two
+visitors sharing a network address are never grouped by IP here.
+
+Run `python3 -B tools/benchmark.py --scenario shared` for paired browsers
+or use `--scenario interrupt` for a client that stops after three requests.
+The default scenario completes the ordinary profile task. The bounded
+client can only reach its own temporary server.

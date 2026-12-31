@@ -150,8 +150,13 @@ class Sessions:
         with self.lock:
             _remember(self.tokens, token, {"created": now, "expires": now + self.ttl,
                                            "account": account, "csrf": secrets.token_hex(16),
+                                           "trace": secrets.token_hex(12),
                                            "count": 0}, self.capacity)
         return token
+
+    def trace(self, token):
+        with self.lock:
+            return self.tokens.get(token, {}).get("trace")
 
     def check(self, token: str):
         """Return the session if valid and not exhausted; rotate it otherwise.
@@ -193,6 +198,7 @@ _ATTEMPTS: dict[str, tuple[int, float, int]] = {}
 _ATTEMPTS_LOCK = threading.Lock()
 
 def _checked_session(handler, sessions, token):
+    handler.trace = sessions.trace(token)
     session, reason = sessions.check(token)
     if reason in ("expired", "limit") and getattr(handler, "recorder", None) is not None:
         handler.recorder.record_event(
@@ -360,6 +366,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     if path == "/logout":
         token = cookies.get(persona.SESSION_COOKIE)
         if token:
+            handler.trace = sessions.trace(token)
             sessions.drop(token)
         resp = _redirect(handler, 302, "/")
         resp.headers.append(
@@ -670,6 +677,7 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
                         _ATTEMPTS[peer] = (count + 1, since, 0)
                 sessions.drop(cookies.get(persona.SESSION_COOKIE, ""))
                 token = sessions.create(account)
+                handler.trace = sessions.trace(token)
                 target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
                 if not re.fullmatch(r"/admin(?:/[a-zA-Z0-9._/-]*)?", target):
                     target = "/admin/"
@@ -958,6 +966,8 @@ class TarpitHandler(BaseHTTPRequestHandler):
         return sent, sent == resp.length
 
     def _serve(self) -> None:
+        self.trace = None
+        self.started_ms = time.time_ns() // 1000000
         started = time.monotonic()
         path = self.path.split("?", 1)[0][:2048]
         try:
@@ -986,6 +996,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
         self.recorder.record(
                 "http-request", method=self.command, path=path,
                 status=resp.code, peer=self.client_address[0],
+                trace=self.trace, started_ms=self.started_ms,
                 ua=self.headers.get("User-Agent", "")[:512],
                 metrics_version=stats.METRICS_VERSION, bytes=sent,
                 declared_bytes=resp.length, completed=completed, route=resp.route,

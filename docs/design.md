@@ -151,7 +151,7 @@ encrypted payload. The payload version is independent of the envelope version.
 
 | event | fields | meaning |
 |---|---|---|
-| `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `declared_bytes`, `completed`, `route`, `duration_ms` | One event per handled response, including interrupted writes. |
+| `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `declared_bytes`, `completed`, `route`, `duration_ms`, `started_ms`, `trace` | One event per handled response, including interrupted writes. |
 | `auth` | `outcome` (`created` or `failed`), `peer`, `account_id`, `duration_ms` | One outcome per login attempt. A successful login creates a session. |
 | `session_expired`, `session_limit` | `peer` | The first admin or API request that removes an expired or exhausted session. |
 | `api_key_issued` | `peer` | fake key issued by the hall-of-mirrors form |
@@ -250,3 +250,15 @@ the snapshot limit rejects creation instead of discarding old results.
 The public nightly tar uses revision zero. The offline reset deletes only
 fictional rows from one selected database in a transaction. Stop the
 service first so old in-memory sessions cannot survive a reset.
+
+### Offline timelines
+
+Each session gets a separate random correlation ID that grants no access.
+Only the encrypted request payload carries it. A successful sign-in starts
+the trace. Activity before sign-in and legacy requests remain unassigned.
+The timeline uses millisecond wall-clock start times and monotonic elapsed
+durations. Concurrent requests overlap, so gaps use the latest prior finish.
+A path transition records consecutive observations, without inferring a
+visitor's intent. Login and expiry totals include events outside a trace.
+Worker CPU measures HTTP threads including recording. Process CPU and peak
+resident memory also include the local client and harness.

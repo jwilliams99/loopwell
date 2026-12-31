@@ -17,9 +17,10 @@ many requests as a compact manifest. The pilot did not test an autonomous
 security agent. The [roadmap](docs/PLAN.md) prioritises realism and useful
 defensive intelligence. The 10× slowdown remains a research target.
 
-**Next up** is the [v0.1 community preview](docs/ai-planning/loopwell_community_preview.md).
-It covers security, technical debt and packaging. The image is approved for local
-testing only. See the [design notes](docs/design.md) and
+**v0.1 is ready for local testing only.** The [private rehearsal](release/results.md)
+covered both Linux architectures. Two [SQLite advisories](docs/image-review.md)
+and the remaining [component checks](docs/provenance.md) block distribution.
+See the [preview notes](docs/v0.1.md), [design notes](docs/design.md) and
 [contributor guidance](AGENTS.md).
 
 ## Design

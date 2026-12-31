@@ -690,11 +690,14 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
 def _apply(cfg, path, form, world, api):
     target = path.rsplit("/", 1)[-1]
     try:
-        if (target == "preferences") != (path in ("/api/v1/preferences", "/admin/preferences")):
-            raise ValueError
+        base = "/api/v1" if api else "/admin"
+        expected = "/preferences" if target == "preferences" else f"/shipments/{target}"
+        if path != base + expected:
+            raise LookupError
         if set(form) - {"event", "revision", "csrf"} or any(len(values) != 1 for values in form.values()):
             raise ValueError
-        version = cfg["store"].apply(world["account"], target, form["event"][0], int(form["revision"][0]))
+        revision = int(form["revision"][0])
+        version = cfg["store"].apply(world["account"], target, form["event"][0], revision)
     except PermissionError:
         status = 403
     except actions.Conflict:
@@ -708,7 +711,7 @@ def _apply(cfg, path, form, world, api):
     else:
         if not api:
             return _bytes(b"", "text/html", 302, headers=[("Location", "/admin/" if target == "preferences" else path)])
-        return _text(json.dumps({"revision": version}), ctype="application/json", route="json")
+        return _text(json.dumps({"revision": revision + 1, "world_revision": version}), ctype="application/json", route="json")
     if api:
         return _bytes(b'{"error":"change_rejected"}', "application/json", status, route="json")
     return _bytes(nginx.error_page(status, "Change rejected"), "text/html", status)

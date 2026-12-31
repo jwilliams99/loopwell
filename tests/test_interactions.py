@@ -97,3 +97,25 @@ class Interactions(unittest.TestCase):
         )
         self.assertEqual(self.a.send(path, data, **headers)[0], 200)
         self.assertEqual(self.a.send(path, data, **headers)[0], 409)
+
+    def test_response_revision_is_reusable(self):
+        self.a.login()
+        h = {"Authorization": "Bearer " + self.a.token}
+        self.a.send("/api/v1/preferences", dict(event="compact", revision=0), **h)
+        path = "/api/v1/shipments/SHP-000001"
+        _, body = self.a.send(path, dict(event="dispatch", revision=0), **h)
+        version = json.loads(body)
+        self.assertEqual(version, {"revision": 1, "world_revision": 2})
+        code, _ = self.a.send(
+            path, dict(event="deliver", revision=version["revision"]), **h
+        )
+        self.assertEqual(code, 200)
+
+    def test_nested_paths_cannot_write(self):
+        self.a.login()
+        for prefix in ("/api/v1", "/admin"):
+            path = prefix + "/shipments/extra/SHP-000001"
+            form = dict(event="dispatch", revision=0, csrf=self.a.csrf)
+            code, _ = self.a.send(path, form, **{"X-CSRF-Token": self.a.csrf})
+            self.assertEqual(code, 404)
+        self.assertEqual(self.cfg["store"].view(1)["revision"], 0)

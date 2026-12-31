@@ -231,6 +231,6 @@ POST form-encoded `event` and the object's current `revision` to
 `/api/v1/shipments/{id}` or `/api/v1/preferences`. A staged shipment can
 take `dispatch` or `cancel`. Only a shipment in transit can take `deliver`.
 Density accepts `compact` and `comfortable`. A stale or redundant change
-returns 409. A successful response reports the committed world revision.
-Read the object again before another edit. Recent permitted changes appear
+returns 409. A successful response returns the updated object `revision` for the next
+edit and a separate `world_revision` for the audit trail. Recent permitted changes appear
 under `/api/v1/history`.

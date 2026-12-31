@@ -164,8 +164,13 @@ them separately. A measured shortfall is a valid benchmark result.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| EVAL-1 | 🔎 Under Review · [PR #14](https://github.com/jwilliams99/loopwell/pull/14) | Add repeatable scenarios and offline per-session timelines. Report duration, gaps, distinct paths, observed transitions, requests, bytes, login churn, consistency failures and server costs. | Reconcile harness counts with sealed records. Include concurrent sessions, normal browsing, shared-IP visitors and interrupted runs. Use synthetic data. |
-| EVAL-2 | 🟪 Approved, awaiting start | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
+| EVAL-1 | ✅ Complete · [PR #14](https://github.com/jwilliams99/loopwell/pull/14) | Add repeatable scenarios and offline per-session timelines. Report duration, gaps, distinct paths, observed transitions, requests, bytes, login churn, consistency failures and server costs. | Reconcile harness counts with sealed records. Include concurrent sessions, normal browsing, shared-IP visitors and interrupted runs. Use synthetic data. |
+| EVAL-2 | 🔎 Under Review · [PR #15](https://github.com/jwilliams99/loopwell/pull/15) | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
+
+**Evaluation decision.** [Matched runs](../evaluation/results.md) measured
+2.80× elapsed time and 1.00× requests against the current finite control.
+All measured resource budgets passed. Revise the evaluation before
+expansion. No autonomous performance conclusion follows from a fixed task.
 
 ### Templates
 

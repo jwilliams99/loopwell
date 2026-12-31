@@ -213,6 +213,14 @@ class TestTelemetry(unittest.TestCase):
     def test_unknown_and_incomplete_metrics_do_not_skew_valid_counts(self):
         self.recorder.record("http-request", peer=PEER, bytes=98, metrics_version=999)
         self.recorder.record("http-request", peer=PEER, bytes=99, metrics_version=2)
+        self.recorder.record(
+            "http-request",
+            peer=PEER,
+            bytes=10,
+            completed=True,
+            metrics_version=2,
+            duration_ms="1",
+        )
         self.request("/health")
         _, report = self.report()
         self.assertRegex(report, r"requests\s+1\b")

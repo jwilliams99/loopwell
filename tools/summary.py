@@ -29,13 +29,18 @@ def supported_record(rec: object) -> bool:
     """Keep incomplete measurements and unknown versions out of both totals."""
     if not isinstance(rec, dict) or "error" in rec:
         return False
+    for name in ("peer", "username", "path"):
+        if name in rec and not isinstance(rec[name], str):
+            return False
+    for name in ("duration_ms", "bytes", "status"):
+        if name in rec and (type(rec[name]) is not int or rec[name] < 0):
+            return False
     if "metrics_version" not in rec:
         return True
     if rec["metrics_version"] != METRICS_VERSION:
         return False
     if rec.get("event") == "http-request":
-        size = rec.get("bytes")
-        return (type(size) is int and size >= 0
+        return ("bytes" in rec and "duration_ms" in rec
                 and isinstance(rec.get("completed"), bool))
     if rec.get("event") == "auth":
         return rec.get("outcome") in ("created", "failed")

@@ -214,8 +214,13 @@ or follow arbitrary URLs. No access to external sites or real accounts.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| EVAL-5 | 🔎 Under Review · [PR #21](https://github.com/jwilliams99/loopwell/pull/21) | Compare a compact manifest with the same records on linked pages, with and without delays. Stop on evidence, diminishing returns, exhaustion or a safety limit. | Independently verify choices, linked IDs, amounts and stop reasons. Reject foreign or missing links, loops and inconsistent evidence. Reconcile sealed requests. |
-| EVAL-6 | 🟪 Approved, awaiting start | Run matched trials and publish the evidence, costs, limits and decision. | Rotate fixture order. Separate voluntary stops from caps. Recompute ratios, matches and resource use from raw observations. |
+| EVAL-5 | ✅ Complete · [PR #21](https://github.com/jwilliams99/loopwell/pull/21) | Compare a compact manifest with the same records on linked pages, with and without delays. Stop on evidence, diminishing returns, exhaustion or a safety limit. | Independently verify choices, linked IDs, amounts and stop reasons. Reject foreign or missing links, loops and inconsistent evidence. Reconcile sealed requests. |
+| EVAL-6 | 🔎 Under Review · [PR #22](https://github.com/jwilliams99/loopwell/pull/22) | Run matched trials and publish the evidence, costs, limits and decision. | Rotate fixture order. Separate voluntary stops from caps. Recompute ratios, matches and resource use from raw observations. |
+
+The [dispatch results](../evaluation/dispatch.md) cover 54 trials across
+three worlds. The longer review exceeded 10× elapsed time but reached
+7.80× requests. With delays disabled, the same linked pages required the
+same number of requests. Retain the benchmark and hold expansion.
 
 ### Templates
 

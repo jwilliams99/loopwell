@@ -239,8 +239,13 @@ credentials or reasoning. No outside targets or changes to the service.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| EVAL-7 | 🔎 Under Review · [PR #24](https://github.com/jwilliams99/loopwell/pull/24) | Offer a read-only visitor a choice of visible dispatch links and when to submit a shortlist. | Reject unknown links and guessed evidence. Exercise caps, deadlines, wrong answers and both fixtures. Fix the prompt, pairing and measurements before collection. |
-| EVAL-8 | 🟪 Approved, awaiting start | Run independent visits on three unseen queues. Publish observations, limitations and the decision. | Check matched answer quality, timings, request paths and resource costs. Account for every stop. Verify results against the generated world and distinguish interaction time from HTTP time. |
+| EVAL-7 | ✅ Complete · [PR #24](https://github.com/jwilliams99/loopwell/pull/24) | Offer a read-only visitor a choice of visible dispatch links and when to submit a shortlist. | Reject unknown links and guessed evidence. Exercise caps, deadlines, wrong answers and both fixtures. Fix the prompt, pairing and measurements before collection. |
+| EVAL-8 | 🔎 Under Review · [PR #25](https://github.com/jwilliams99/loopwell/pull/25) | Run independent visits on three unseen queues. Publish observations, limitations and the decision. | Check matched answer quality, timings, request paths and resource costs. Account for every stop. Verify results against the generated world and distinguish interaction time from HTTP time. |
+
+The [independent pilot](../evaluation/visitor.md) measured 1.72× elapsed
+time and 6.80× requests at the median. All six submissions passed the
+evidence checks. Two pairs covered different numbers of destinations.
+The joint target remains unmet. Retain the hold on expansion.
 
 ### Templates
 

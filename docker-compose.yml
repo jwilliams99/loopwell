@@ -4,6 +4,10 @@
 services:
   artexpit:
     build: .
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     ports:
       - "${ARTEXPIT_BIND:-127.0.0.1}:${ARTEXPIT_PORT:-18010}:18010"

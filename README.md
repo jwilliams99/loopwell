@@ -59,6 +59,19 @@ Compose uses `.env` for interpolation. To run the container instead, set
 `OPERATOR_PUBKEY` to the public key path in `.env` and run
 `docker compose up --build`. Leave the loopback bind in place.
 
+Compose runs as UID and GID 65532 with a read-only root filesystem. Docker
+initialises a new named volume with writable ownership. The mounted operator
+public key must be readable by that user. Keep the operator private key offline.
+
+**Upgrading an existing volume**. Stop the old service and back up the entire
+volume, including hidden files, SQLite sidecars, signing keys and records.
+Test the upgrade on a copy. Give UID and GID 65532 ownership of the copied
+volume root and its contents, keeping the private server key at mode 0600.
+Check the original server public key fingerprint, record continuity and
+saved data after restart before switching over. Never delete the original
+volume to resolve a permissions error. To roll back before accepting new
+traffic, restore the previous image with the untouched volume.
+
 ## Tooling
 
 - `tools/keygen.py` — generate the operator keypair offline.
@@ -122,17 +135,24 @@ Verify check results on the exact revision before merging each PR.
 
 Initial advisory period owned by jwilliams99 through 14 January 2027 covers
 format, imports, lint, types, unused code, complexity, coverage changes,
-dependency, static and image findings. Review results on every PR. Promote
+dependency and static findings. Review results on every PR. Promote
 clean checks first, then enforce the rest by that date. Budgets are 10
 cyclomatic complexity, 50 statements, five parameters and 1,000 lines per
 file. Coverage should stay level or improve. The check logs show skipped
 tests, coverage, duplication and scan results. Track first-pass rates and
 time to resolve findings in the PR and issue history.
 
-The initial Trivy scan on PR #3 reported 54 high and zero critical image
-findings. Track base image updates and rescan before any distribution.
-Treat the image as a local test fixture pending review by jwilliams99
-by 14 January 2027.
+CI now fails on reported high or critical image findings.
+A local arm64 Trivy comparison on 31 December 2026 counted 54 high package
+findings across 17 advisories on the old Debian image. None listed a fixed
+version. A smaller Debian candidate had 52 across 26 advisories. Neither
+reported critical findings. The pinned Chainguard Python runtime reduced
+the OS package count from 87 to 35 and reported zero high or critical findings.
+[Debian coverage](https://trivy.dev/docs/latest/coverage/os/debian/) includes
+unfixed issues. [Wolfi coverage](https://trivy.dev/docs/latest/coverage/os/wolfi/)
+excludes them, so this comparison cannot establish that all 17 were fixed.
+Keep the image local pending review by jwilliams99 by 14 January 2027.
+Review upstream advisories and refresh the digest before distribution.
 
 ### Limits and recovery
 

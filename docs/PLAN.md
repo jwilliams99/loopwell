@@ -9,6 +9,8 @@ Mirrors: None
 **Standalone delivery is complete.** Osprey Logistics supports generated
 accounts, linked records, persisted shipment updates and immutable exports.
 The [evaluation](evaluation/results.md) reports the measured shortfall.
+The [standalone follow-up](ai-planning/stateful_osprey.md#standalone-follow-up)
+checks packaging and measures a task with a variable number of requests.
 Further templates and any upstream work remain on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)

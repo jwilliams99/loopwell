@@ -71,6 +71,7 @@ or replay tool in this workspace.
 | HTTP forms and API → SQLite | Untrusted writes, concurrent edits, stale updates and unintended disclosure | Allow only defined fields and transitions. Use scoped, parameterised operations and atomic writes. Test concurrent updates, rollback, reset and isolation. |
 | Recorder → offline tools | Secret leakage, incompatible records and incorrect totals | Keep the operator private key offline. Use a separate server signing key. Test synthetic records through verification and reporting, including restart and rotation. |
 | Network → server and storage | Unbounded connections, slow clients, oversized input and disk growth | Enforce configurable limits, timeouts and retention. Exercise disconnects, overload, full storage and graceful shutdown. Report recording failures without plaintext request data. |
+| PR branch → CI runner | Untrusted code, scanner downloads or credential disclosure | Use read-only jobs without persisted Git credentials. Verify binary checksums. Disable live credential checks and publishing. Use no deployment secrets. |
 | Future adapter → upstream | Real data entering the simulation or disrupting other visitors | Use an isolated stub only. Keep integration disabled. Require independent review, rollback tests and a separate approval before any live use. |
 
 Apply the input validation, least privilege, secret management and security

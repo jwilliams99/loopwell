@@ -1,5 +1,5 @@
 PY = artexpit tools tests
-.PHONY: check tests lint format types secrets hygiene complexity audit duplication
+.PHONY: radon-check complexity-check length-check black-check isort-check check tests lint format types secrets hygiene complexity audit duplication
 check: tests secrets lint format types hygiene complexity audit duplication
 
 tests:
@@ -8,17 +8,22 @@ secrets:
 	gitleaks git --pre-commit --staged --redact .
 lint:
 	ruff check --extend-select I $(PY)
-format:
+format: black-check isort-check
+black-check:
 	black --check $(PY)
+isort-check:
 	isort --profile black --check-only $(PY)
 types:
 	mypy --explicit-package-bases $(PY)
 hygiene:
 	python3 .github/hygiene.py
 	vulture $(PY) --min-confidence 90
-complexity:
+complexity: radon-check complexity-check length-check
+radon-check:
 	radon cc -s -n C $(PY)
+complexity-check:
 	ruff check --select C901,PLR0913,PLR0915 $(PY)
+length-check:
 	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py
 audit:
 	pip-audit --strict -r .github/quality.txt

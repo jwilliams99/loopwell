@@ -3,10 +3,15 @@
 import unittest
 from unittest.mock import patch
 
-from tools import benchmark, directory_task as task
+from tools import benchmark
+from tools import directory_task as task
 
 
 class DirectoryTask(unittest.TestCase):
+    def setUp(self):
+        # Each published trial has a fresh process and its own login window.
+        self.enterContext(patch.dict(benchmark.server._ATTEMPTS, clear=True))
+
     def test_answer_and_cost_depend_on_evidence(self):
         for target, scenario, employee, role, count in (
             ("finite", "browse", 115, "dispatcher", 4),

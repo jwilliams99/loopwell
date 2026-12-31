@@ -1,9 +1,9 @@
 """Check published directory decisions, costs and ratios against the raw runs."""
 
 import json
+import unittest
 from pathlib import Path
 from statistics import median
-import unittest
 
 FOLDER = Path(__file__).resolve().parents[1] / "docs/evaluation"
 ROLES = {25: "auditor", 75: "billing", 115: "dispatcher"}
@@ -20,6 +20,8 @@ class DirectoryResults(unittest.TestCase):
         for policy in ("lookup", "browse"):
             runs = [r for r in rows if r["scenario"] == policy]
             self.assertEqual([r["target"] for r in runs], ["finite", "osprey"] * 9)
+            for control, visitor in zip(runs[::2], runs[1::2], strict=True):
+                self.assertEqual(control["employee"], visitor["employee"])
             for row in runs:
                 self.check_observation(row)
             control, osprey = [

@@ -1,0 +1,13 @@
+Loopwell
+Copyright 2026 Loopwell contributors
+
+The Apache License, Version 2.0 applies to the original Loopwell work.
+Third-party components retain their own licences and notices.
+
+Loopwell simulates nginx response layouts in artexpit/nginx.py.
+See NGINX-LICENSE for the upstream notice.
+
+The local image includes cryptography, cffi and pycparser. See the
+corresponding .dist-info/licenses directories under /app/packages.
+The Python runtime, system packages and bundled native components
+retain their upstream terms. See docs/provenance.md in the source tree.

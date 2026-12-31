@@ -11,13 +11,15 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Phase 2 is in progress.** REL-5 is complete. REL-6 is complete. REL-7 covers upgrade and recovery. Keep the image local. The
+**Phase 2 is complete.** Phase 3 covers licensing and release preparation.
+Keep the image local. The
 [image review](../image-review.md) leaves two SQLite advisories open.
 jwilliams99 owns the follow-up by **14 January 2027**.
 
 The owner approved implementation through independently reviewed PRs.
 Each unit follows the previous unit’s merge and verification.
-Licence adoption and distribution require separate decisions.
+The owner approved Apache 2.0 for Loopwell-owned material after provenance
+checks on 31 December 2026. Distribution needs a separate decision.
 
 ## Pre-implementation gates
 
@@ -91,9 +93,10 @@ remain unchanged.
 
 ## Phase 2 — protect existing installations
 
-**🟡 In Progress** · The owner approved the [dependency rule](../../AGENTS.md#conventions-keep-these)
-and PyCA cryptography. REL-5 prepares installs before REL-6 changes the
-record implementation. Rechecked the existing Makefile, Python jobs,
+**🟢 Complete** · 2026-12-31 17:04 Australia/Sydney. All three units merged
+after independent reviews and ten successful hosted jobs per final revision.
+The owner approved the [dependency rule](../../AGENTS.md#conventions-keep-these)
+and PyCA cryptography. Rechecked the existing Makefile, Python jobs,
 image and restart check against `ecb6340`. Keep the application and
 offline reader on the same runtime lock.
 
@@ -125,16 +128,24 @@ acknowledgement, restart, signing key mismatch and login privacy.
 |---|---|---|---|
 | [REL-5](https://github.com/jwilliams99/loopwell/pull/33) | ✅ Complete | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
 | [REL-6](https://github.com/jwilliams99/loopwell/pull/35) | ✅ Complete | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
-| [REL-7](https://github.com/jwilliams99/loopwell/pull/36) | 🔎 Under Review | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
+| [REL-7](https://github.com/jwilliams99/loopwell/pull/36) | ✅ Complete | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
 
 ## Phase 3 — prepare a verifiable release
 
-**🔵 Not Started** · Begin after phase 2. Keep candidates private to the
+**🟡 In Progress** · Rechecked the locked installs, CI workflows, image and
+recovery procedure at `0fa6cd1`. Keep candidates private to the
 build and review process until the release decision.
+
+The owner approved Apache 2.0 for original Loopwell material on 31 December
+2026. The [source and component review](../provenance.md) identifies
+separately licensed dependencies and work before distribution. See the
+[preview notes](../v0.1.md) for installation and limits. Keep the image
+local pending the complete base and native component notices, corresponding
+source review, SQLite fixes and release approval.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| REL-8 | ⏸️ On Hold | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
+| [REL-8](https://github.com/jwilliams99/loopwell/pull/37) | 🔎 Under Review | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
 | REL-9 | ⏸️ On Hold | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
 
 ## Release decision and rollback

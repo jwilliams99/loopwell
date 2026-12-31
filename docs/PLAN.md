@@ -15,7 +15,7 @@ The [standalone Osprey simulator](ai-planning/stateful_osprey.md) works
 locally. Its accounts, SQLite state, linked records, exports and sealed
 telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
 Distribution remains blocked.
-The first six preview PRs are merged. The [CI checks](../README.md#developer-checks)
+The first seven preview PRs are merged. The [CI checks](../README.md#developer-checks)
 are blocking. [Dependency controls](../README.md#python-dependencies) are in place. The record migration is complete. See the [recovery checklist](recovery.md). Recheck the local
 image by 14 January 2027 and verify fixes before distribution.
 
@@ -65,7 +65,8 @@ task. The pilot did not measure recognition or the usefulness of the intelligenc
 
 - **Community and commercial scope.** Keep the engine, generator, local
   intelligence, API, CLI and single-instance console in the community
-  edition. Apache 2.0 is the preferred licence pending review. Consider
+  edition. The [Apache License 2.0](../LICENSE) covers original Loopwell work.
+  See the [provenance review](provenance.md) for third-party terms. Consider
   paid fleet management, enterprise integrations, hosting and support
   after v1.0. No mandatory account, reporting or outbound integrations.
 - **Deployment.** Keep a lightweight standalone option alongside Compose.

@@ -120,8 +120,9 @@ can disagree between lists and details. Login tokens and job IDs change at
 runtime. A restart clears sessions and jobs. There is no persistent business
 database, site template system or upstream adapter.
 
-**FND-2 is in progress.** Measure body writes and login attempts separately
-from legacy records. Record session expiry and request limits once.
+[FND-2 is under review](https://github.com/jwilliams99/loopwell/pull/2). It separates
+body writes and login attempts from legacy records and counts each observed
+session expiry or request limit once.
 
 ### Baseline checked on 30 December 2026
 

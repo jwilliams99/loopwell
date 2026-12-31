@@ -207,3 +207,15 @@ Record storage uses numbered, signed segments with one continuous sequence.
 Startup accepts a retained suffix after operator archival. Offline
 verification expects the entire chain. Preserve an independent copy of
 the last known sequence to detect loss of a complete final segment.
+
+### Generated records
+
+`artexpit.world.World` version 1 derives each consignment from one seed,
+company, domain, employee count and order ID. Money is stored as integer
+US cents. There is one customer, shipment, invoice, payment, manifest job,
+incident and audit event per order. A shared order state describes the
+shipment. Employee IDs are decimal. The first employee is a dispatcher and
+the second, when present, is an auditor. Roles belong to generated records.
+IDs are stable across seeds so the simulation must also check world identity.
+Lookup generates only the requested group. Use full snapshots on small
+fixtures only. Supported sizes are 1–10,000 employees.

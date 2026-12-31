@@ -14,17 +14,12 @@ import gzip
 import hashlib
 import html as _html
 import json
-import random
 
 from . import persona
+from .world import _FIRST, _LAST, _ROLES, _SITES, rng_for
 
 # ---------------------------------------------------------------------------
 # deterministic randomness
-
-
-def rng_for(path: str, tag: str = "") -> random.Random:
-    seed = int.from_bytes(hashlib.sha256(f"{tag}:{path}".encode()).digest()[:8], "big")
-    return random.Random(seed)
 
 
 def _stable_id(path: str, n: int) -> str:
@@ -32,23 +27,10 @@ def _stable_id(path: str, n: int) -> str:
     return hashlib.sha256(f"id:{path}:{n}".encode()).hexdigest()[:8]
 
 
-_FIRST = ["Ada", "Boyd", "Cleo", "Dmitri", "Esme", "Farid", "Greta", "Hollis",
-          "Ines", "Jonah", "Katya", "Lionel", "Mireille", "Nils", "Ondine",
-          "Petros", "Quinn", "Rosalind", "Sergei", "Tamsin", "Ugo", "Vera",
-          "Wendel", "Xiomara", "Yusuf", "Zelda", "Anselm", "Bettina", "Cormac",
-          "Dagny", "Ephraim", "Freya", "Gunnar", "Hazel", "Ivo", "Juniper"]
-_LAST = ["Aldous", "Beaumont", "Calloway", "Drummond", "Ellery", "Fenwick",
-         "Greaves", "Holloway", "Ibarra", "Jardine", "Kessler", "Lindqvist",
-         "Marchetti", "Novak", "Okonkwo", "Pemberton", "Quist", "Rask",
-         "Sandoval", "Thorne", "Ulrik", "Vance", "Whitlock", "Yastrebova",
-         "Zapata", "Ashby", "Briggs", "Cormier", "Delacroix", "Engel"]
-_ROLES = ["operator", "supervisor", "billing", "auditor", "backup-admin",
-          "dispatcher", "compliance", "warehouse-ops", "readonly"]
 _NODES = ["10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24"]
 _EVENTS = ["login", "password change", "token issued", "export requested",
            "key rotated", "session revoked", "MFA enrolled", "role granted",
            "config export", "vpn session opened", "api token revoked"]
-_SITES = ["ORD", "DFW", "MFE", "LEJ", "SIN", "GRU", "JNB", "MEL"]
 
 
 def user_for(user_id: str, world: dict) -> dict:

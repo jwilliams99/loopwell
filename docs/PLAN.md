@@ -27,7 +27,7 @@ environment and accessing production accounts are outside its scope.
 baseline with the same task, agent version and budget. Report elapsed time
 and request count separately. The target is at least 10× on both measures.
 Report runs that reach a budget limit separately, with the reason they
-stopped. The current tests establish no slowdown ratio.
+stopped. The fixed profile task cannot establish autonomous slowdown.
 
 | Question | Evidence required |
 |---|---|
@@ -110,7 +110,7 @@ Recheck version-dependent assumptions when establishing the benchmark.
 |---|---|
 | `persona.py`, `nginx.py` | Configurable Osprey identity, error pages, autoindex and cache metadata. |
 | `content.py` | Seeded pages, 500 directory entries by default, activity, docs, API data, static assets and streamed 1.5–2 GiB tar files with range reads. |
-| `server.py` | HTTP routing, delayed responses and in-memory sessions, issued keys and export jobs. A session has no account identity or role. |
+| `server.py` | HTTP routing, delayed responses and in-memory sessions and export jobs. A session has no account identity or role. |
 | `stats.py`, `crypto.py` | Encrypted, signed, hash-chained JSONL records. The operator private key stays offline. |
 | `tools/` | Key generation, offline verification and decryption, and per-peer summaries. |
 | Container files | A single standalone service with a state volume and a read-only operator public key mount. |
@@ -142,8 +142,9 @@ not measure network latency, Docker behaviour or agent performance.
 
 ## 5. Delivery order
 
-**Phase 1 is in progress.** FND-1 covers HTTP dispatch, logout and persistent
-connections. The observations in section 4 describe the original baseline.
+**Phase 1 is complete.** HTTP dispatch, metrics, idle expiry, bounded storage
+and the versioned record format are covered by tests. See the [corrected
+baseline](evaluation/README.md). Phase 2 introduces linked records. The observations in section 4 describe the original baseline.
 
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.

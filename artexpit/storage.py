@@ -78,6 +78,20 @@ class Store:
         with self._transaction() as db:
             return db.execute("PRAGMA user_version").fetchone()[0]
 
+    @staticmethod
+    def _validate_schema(db, version):
+        """Compare with the migration history before changing an existing file."""
+        query = "SELECT type, name, sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' ORDER BY type, name"
+        reference = sqlite3.connect(":memory:")
+        try:
+            for up, _ in MIGRATIONS[:version]:
+                for statement in up:
+                    reference.execute(statement)
+            if db.execute(query).fetchall() != reference.execute(query).fetchall():
+                raise ValueError("unrecognised or incomplete simulation database")
+        finally:
+            reference.close()
+
     def migrate(self, target):
         if not 0 <= target <= len(MIGRATIONS):
             raise ValueError("unknown migration")
@@ -86,16 +100,13 @@ class Store:
             identity = self.scope, self.world.version, self.world.identity
             if not 0 <= current <= len(MIGRATIONS):
                 raise ValueError("incompatible schema")
+            self._validate_schema(db, current)
             if current:
                 saved = db.execute(
                     "SELECT scope,generator,fingerprint FROM identity WHERE id=1"
                 ).fetchone()
                 if saved != identity:
                     raise ValueError("incompatible simulation, generator or seed")
-            elif db.execute(
-                "SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
-            ).fetchone():
-                raise ValueError("unrecognised database")
             while current != target:
                 forward = current < target
                 index = current if forward else current - 1

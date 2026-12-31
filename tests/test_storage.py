@@ -1,5 +1,6 @@
 """SQLite lifecycle and physical isolation for fictional data."""
 
+import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -42,6 +43,25 @@ class Storage(unittest.TestCase):
         empty.migrate(0)
         self.assertEqual(empty.version(), 0)
         self.assertGreaterEqual(self.open("scratch").version(), 2)
+
+    def test_foreign_and_incomplete_files_are_untouched(self):
+        path = self.root / "world-east.sqlite3"
+        for statement in (
+            "CREATE TABLE sqliteXitems (item INTEGER)",
+            "DROP TABLE accounts",
+        ):
+            with self.subTest(statement=statement):
+                if statement.startswith("DROP"):
+                    self.open()
+                db = sqlite3.connect(path)
+                db.execute(statement)
+                db.commit()
+                db.close()
+                before = path.read_bytes()
+                with self.assertRaises(ValueError):
+                    self.open()
+                self.assertEqual(path.read_bytes(), before)
+                path.unlink()
 
     def test_serialised_provision_and_account_limit(self):
         store = self.open()

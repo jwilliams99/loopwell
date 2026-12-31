@@ -192,14 +192,12 @@ def aes_gcm_decrypt(
 ) -> bytes:
     if len(iv) != 12 or len(ct_and_tag) < 16:
         raise ValueError("invalid record encoding")
+    if legacy:
+        return v1.decrypt(key, iv, ct_and_tag, aad)
     try:
-        plain = _cipher(key).decrypt(iv, ct_and_tag, aad)
+        return _cipher(key).decrypt(iv, ct_and_tag, aad)
     except InvalidTag as exc:
         raise ValueError("authentication failed") from exc
-    if legacy:
-        # v1 used the normal GCM tag but a different initial counter.
-        return v1.read_authenticated(key, iv, ct_and_tag[:-16])
-    return plain
 
 
 def rsa_oaep_encrypt(n: int, e: int, plaintext: bytes) -> bytes:

@@ -142,6 +142,13 @@ class Interop(unittest.TestCase):
         with self.assertRaises(ValueError):
             crypto.verify_envelope(sealed, (n, e))
 
+    def test_legacy_reader_authenticates_before_decoding(self):
+        blob = bytes.fromhex("7af15a2164abc4c6b354da6015e7fb4c18ce06d2718ebb")
+        with patch.object(crypto.v1, "Cipher") as decoder:
+            with self.assertRaises(ValueError):
+                crypto.v1.decrypt(bytes(32), bytes(12), blob, b"wrong")
+            decoder.assert_not_called()
+
     def test_read_legacy_components(self):
         # Synthetic public verification fixture from the pre-upgrade writer.
         public_n = int(

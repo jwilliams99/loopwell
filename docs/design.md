@@ -145,6 +145,16 @@ the reader first lets operators verify either without rewriting history.
 Reject unknown versions. No fallback to a different version after a
 signature or decryption error.
 
+**Legacy scanner review.** The single `nosemgrep` in
+[`artexpit/legacy.py`](../artexpit/legacy.py) applies to
+`python.cryptography.security.mode-without-authentication.crypto-mode-without-authentication`.
+The [rule](https://github.com/semgrep/semgrep-rules/blob/develop/python/cryptography/security/mode-without-authentication.yaml)
+looks for HMAC after CTR. The v1 reader authenticates the complete payload
+with AES-GCM before starting the historical counter stream. A test checks
+that an invalid tag prevents any counter processing. New records use
+AES-GCM directly. Owner jwilliams99. Review expires 31 March 2027.
+The [CI hygiene check](../.github/hygiene.py) blocks an expired exception.
+
 Tests use [NIST AES-GCM example 2 for AES-256, pages 22–23](https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/AES_GCM.pdf)
 and OpenSSL for [RSA signatures and key wrapping](https://www.rfc-editor.org/rfc/rfc8017).
 These are interoperability checks. The implementation has no independent

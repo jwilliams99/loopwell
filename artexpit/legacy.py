@@ -3,16 +3,26 @@
 import hashlib
 import hmac
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _HLEN = _SALT_LEN = 32
 
 
-def read_authenticated(key: bytes, iv: bytes, ciphertext: bytes) -> bytes:
-    """Only after GCM authentication. v1 incremented the low 32 bits."""
+def decrypt(key: bytes, iv: bytes, blob: bytes, aad: bytes) -> bytes:
+    """Authenticate the complete v1 record before decoding its older counter layout."""
     aes = algorithms.AES256(key)
+    try:
+        # The historical tag is standard GCM. Its stream initialisation differs.
+        AESGCM(key).decrypt(iv, blob, aad)
+    except InvalidTag as exc:
+        raise ValueError("authentication failed") from exc
+    ciphertext = blob[:-16]
 
     def transform(counter, data):
+        # GCM already authenticated the payload. See docs/design.md, Record compatibility.
+        # nosemgrep: python.cryptography.security.mode-without-authentication.crypto-mode-without-authentication
         ctx = Cipher(aes, modes.CTR(counter)).decryptor()
         return ctx.update(data) + ctx.finalize()
 

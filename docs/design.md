@@ -129,12 +129,32 @@ scavenger/edge events — becomes a **sealed record** (JSONL, one per line):
 
 ### Telemetry event catalogue
 
+New HTTP, login and session events carry `metrics_version: 2` inside the
+encrypted payload. The envelope format and chain remain unchanged.
+
 | event | fields | meaning |
 |---|---|---|
-| `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `route`, `duration_ms` | one per served request |
-| `auth` | `outcome` (`created`/`failed`/`ok`/`failure`), `peer`, `username` (+`duration_ms` on POST outcome) | login attempts and session creation |
+| `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `declared_bytes`, `completed`, `route`, `duration_ms` | One event per handled response, including interrupted writes. |
+| `auth` | `outcome` (`created` or `failed`), `peer`, `username`, `duration_ms` | One outcome per login attempt. A successful login creates a session. |
+| `session_expired`, `session_limit` | `peer` | The first admin request that removes an expired or exhausted session. |
 | `api_key_issued` | `peer`, `label` | fake key issued by the hall-of-mirrors form |
-| (planned) `scavenger_signal`, `scavenger_score`, `shadow_lockout`, `session_expired`, `session_limit` | Phase I | behavioural detection / silent lockout |
+| (planned) `scavenger_signal`, `scavenger_score`, `shadow_lockout` | Optional edge study | Behavioural detection. |
+
+`bytes` counts body bytes accepted by the local socket. It excludes headers
+and cannot establish how many bytes the client received. `declared_bytes`
+is the response length before HEAD suppression. HEAD and 304 write zero body
+bytes. A successful header-only reply counts as complete. A failed write
+sets `completed` to false and retains the count up to that point.
+
+The session store checks expiry and request limits on use. A client that
+never returns produces no expiry event. Replaying an already removed token
+does not create another event. Session events contain no cookie values.
+
+The offline summary separates unversioned HTTP lengths and authentication
+events from measured writes and attempts. Historical failures may appear
+twice. Without a unique attempt ID they cannot be reconciled reliably.
+Unknown measurement versions and records missing required measurement
+fields count as unreadable.
 
 All fields are attacker-originated data; they live only inside sealed
 records, never in server logs.

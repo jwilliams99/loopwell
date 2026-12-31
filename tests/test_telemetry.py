@@ -1,0 +1,228 @@
+"""Measure HTTP events through the real recorder and offline tools."""
+
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from artexpit import crypto, nginx, server, stats
+from tools import summary
+
+ROOT = Path(__file__).resolve().parents[1]
+ARCHIVE = "/backups/opsdb-nightly-2026-12-13.tar"
+PEER = "192.0.2.7"
+
+
+class Connection:
+    """An HTTP connection that can disconnect at an exact body offset."""
+
+    def __init__(self, request, disconnect=None):
+        self.request = request
+        self.disconnect = disconnect
+        self.output = bytearray()
+
+    def makefile(self, mode, buffering):
+        return io.BytesIO(self.request)
+
+    def send(self, data):
+        _, sep, body = self.output.partition(b"\r\n\r\n")
+        if self.disconnect is not None and sep:
+            remaining = self.disconnect - len(body)
+            if remaining <= 0:
+                raise BrokenPipeError
+            data = data[:remaining]
+        self.output.extend(data)
+        return len(data)
+
+    def sendall(self, data):
+        while data:
+            data = data[self.send(data) :]
+
+
+class TestTelemetry(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        for name in ("server", "operator"):
+            n, e, d = crypto.generate_rsa_key(1024)
+            (folder / name).write_text(
+                crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d))
+            )
+            (folder / (name + "-pub")).write_text(crypto.public_key_pem(n, e))
+        cls.keys = folder
+
+    def setUp(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.records = folder / "records.jsonl"
+        self.recorder = stats.Recorder(
+            stats.load_public_key(self.keys / "operator-pub"),
+            self.keys / "server",
+            self.records,
+        )
+        self.sessions = server.Sessions(900, 1)
+        self.enterContext(patch.dict(server._ATTEMPTS, clear=True))
+        self.enterContext(
+            patch.multiple(
+                server.TarpitHandler,
+                cfg=dict(
+                    server._config(),
+                    drip_ms=0,
+                    backup_chunk_ms=0,
+                    request_delay_ms=0,
+                    login_delay_ms=0,
+                ),
+                sessions=self.sessions,
+                recorder=self.recorder,
+            )
+        )
+
+    def request(self, path, method="GET", headers="", body=b"", disconnect=None):
+        request = (
+            f"{method} {path} HTTP/1.1\r\nHost: localhost\r\n"
+            f"Content-Length: {len(body)}\r\n"
+            + (headers + "\r\n" if headers else "")
+            + "\r\n"
+        ).encode() + body
+        connection = Connection(request, disconnect)
+        server.TarpitHandler(connection, (PEER, 1234), None)
+        return connection.output.partition(b"\r\n\r\n")[2]
+
+    def report(self):
+        verified = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                ROOT / "tools/verify.py",
+                self.records,
+                "--server-pub",
+                self.keys / "server-pub",
+                "--operator-key",
+                self.keys / "operator",
+            ],
+            check=True,
+            text=True,
+            capture_output=True,
+        )
+        self.assertIn("failed: 0, chain: ok", verified.stderr)
+        output = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["summary.py"]),
+            patch.object(sys, "stdin", io.StringIO(verified.stdout)),
+            redirect_stdout(output),
+            redirect_stderr(io.StringIO()),
+        ):
+            summary.main()
+        return [
+            json.loads(line) for line in verified.stdout.splitlines()
+        ], output.getvalue()
+
+    def test_body_bytes_exclude_headers_and_unsent_content(self):
+        self.request(ARCHIVE, "HEAD")
+        self.request(
+            "/.env", headers="If-Modified-Since: " + nginx.http_date(nginx.BASE_EPOCH)
+        )
+        self.request(ARCHIVE, headers="Range: bytes=17-42")
+        page = self.request("/")
+        events, report = self.report()
+        self.assertEqual([e["status"] for e in events], [200, 304, 206, 200])
+        self.assertEqual([e["bytes"] for e in events], [0, 0, 26, len(page)])
+        self.assertEqual(events[0]["declared_bytes"], 2**31)
+        self.assertTrue(all(e["completed"] for e in events))
+        self.assertRegex(report, rf"body bytes written\s+{len(page)+26:,}\b")
+
+    def test_disconnect_during_a_chunk(self):
+        self.assertEqual(len(self.request("/", disconnect=301)), 301)
+        events, report = self.report()
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["bytes"], 301)
+        self.assertFalse(events[0]["completed"])
+        self.assertRegex(report, r"incomplete replies\s+1\b")
+
+    def test_disconnect_before_headers(self):
+        with patch.object(Connection, "sendall", side_effect=ConnectionResetError):
+            self.request("/health")
+        events, _ = self.report()
+        self.assertEqual([(e["bytes"], e["completed"]) for e in events], [(0, False)])
+
+    def test_one_outcome_per_login(self):
+        self.request("/login", "POST", body=b"username=ops&password=synthetic")
+        self.request("/login", "POST", body=b"username=ops&password=x")
+        events, report = self.report()
+        auth = [e for e in events if e["event"] == "auth"]
+        self.assertEqual([e["outcome"] for e in auth], ["created", "failed"])
+        self.assertTrue(all(e["duration_ms"] >= 0 for e in auth))
+        self.assertNotIn("synthetic", json.dumps(events))
+        self.assertRegex(report, r"auth attempts\s+1 ok / 1 failed")
+        self.assertRegex(report, r"sessions created\s+1\b")
+
+    def test_expiry_and_limit_are_recorded_only_on_removal(self):
+        with patch("artexpit.server.time.time", return_value=100):
+            expired = self.sessions.create()
+            limited = self.sessions.create()
+            self.request("/admin/", headers=f"Cookie: os_session={limited}")
+            for _ in range(2):
+                self.request("/admin/", headers=f"Cookie: os_session={limited}")
+        with patch("artexpit.server.time.time", return_value=1000):
+            for _ in range(2):
+                self.request("/admin/", headers=f"Cookie: os_session={expired}")
+            self.request("/admin/")
+        events, report = self.report()
+        ends = [e for e in events if e["event"] != "http-request"]
+        self.assertEqual(
+            [e["event"] for e in ends], ["session_limit", "session_expired"]
+        )
+        self.assertTrue(all(e["peer"] == PEER for e in ends))
+        self.assertNotIn(expired, json.dumps(events))
+        self.assertNotIn(limited, json.dumps(events))
+        self.assertRegex(report, r"session ends\s+1 expired / 1 limited")
+
+    def test_legacy_counts_stay_separate_after_restart(self):
+        self.recorder.record(
+            "http-request", peer=PEER, method="HEAD", path=ARCHIVE, bytes=2**31
+        )
+        for outcome in ("created", "failed", "failure"):
+            self.recorder.record("auth", peer=PEER, outcome=outcome)
+        server.TarpitHandler.recorder = stats.Recorder(
+            self.recorder.operator_pub, self.keys / "server", self.records
+        )
+        self.request("/health")
+        self.request("/login", "POST", body=b"password=x")
+        events, report = self.report()
+        self.assertRegex(
+            report,
+            rf"body bytes written\s+{events[4]['bytes'] + events[-1]['bytes']:,}\b",
+        )
+        self.assertRegex(report, r"legacy declared\s+2,147,483,648")
+        self.assertRegex(report, r"legacy auth events\s+1 ok / 2 failed")
+        self.assertRegex(report, r"auth attempts\s+0 ok / 1 failed")
+
+    def test_legacy_only_peer_has_no_measured_totals(self):
+        self.recorder.record("http-request", peer=PEER, bytes=123)
+        self.recorder.record("auth", peer=PEER, outcome="created")
+        _, report = self.report()
+        self.assertRegex(report, r"legacy declared\s+123 bytes")
+        self.assertRegex(report, r"legacy sessions\s+1 created")
+        self.assertNotIn("body bytes written", report)
+        self.assertNotIn("auth attempts", report)
+
+    def test_unknown_and_incomplete_metrics_do_not_skew_valid_counts(self):
+        self.recorder.record("http-request", peer=PEER, bytes=98, metrics_version=999)
+        self.recorder.record("http-request", peer=PEER, bytes=99, metrics_version=2)
+        self.recorder.record(
+            "http-request",
+            peer=PEER,
+            bytes=10,
+            completed=True,
+            metrics_version=2,
+            duration_ms="1",
+        )
+        self.request("/health")
+        _, report = self.report()
+        self.assertRegex(report, r"requests\s+1\b")
+        self.assertRegex(report, r"body bytes written\s+3\b")
+        self.assertNotIn("legacy declared", report)

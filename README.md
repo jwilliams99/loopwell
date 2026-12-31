@@ -55,8 +55,10 @@ Point an agent (or curl) at `http://127.0.0.1:18010/`.
 - `tools/keygen.py` — generate the operator keypair offline.
 - `tools/verify.py` — verify server signatures and decrypt records with the
   operator private key.
-- `tools/summary.py` — per-peer tarpit metrics from the decrypted JSONL
-  (requests, bytes, response-duration stats, auth/session churn, top paths).
+- `tools/summary.py` — reports requests, response times, body bytes written,
+  interrupted replies, login attempts and session endings for each peer.
+  Older records show declared lengths and raw authentication event counts
+  separately. See the [measurement definitions](docs/design.md#telemetry-event-catalogue).
 
 ```sh
 python3 tools/verify.py state/records.jsonl \

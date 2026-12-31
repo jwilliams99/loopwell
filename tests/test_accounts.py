@@ -100,6 +100,18 @@ class Accounts(unittest.TestCase):
         self.assertEqual(self.a.send("/admin/")[0], 302)
         self.assertEqual(self.b.send("/admin/")[0], 200)
 
+    def test_overlapping_successes_never_trigger_failure_delay(self):
+        delays = []
+
+        def overlap(handler, seconds):
+            delays.append(seconds)
+            if len(delays) == 1:
+                self.assertEqual(self.b.login(), 302)
+
+        with patch.object(server, "_pause", side_effect=overlap):
+            self.assertEqual(self.a.login(), 302)
+        self.assertEqual(delays, [self.cfg["login_delay_ms"] / 1000] * 2)
+
     def test_successes_cannot_bypass_limits(self):
         for _ in range(3):
             self.assertEqual(self.a.login(), 302)

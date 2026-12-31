@@ -10,7 +10,9 @@ Mirrors: None
 accounts, linked records, persisted shipment updates and immutable exports.
 The [evaluation](evaluation/results.md) reports the measured shortfall.
 The [standalone follow-up](ai-planning/stateful_osprey.md#standalone-follow-up)
-checks packaging and measures a task with a variable number of requests.
+reduced runtime privileges and measured [directory navigation](evaluation/directory.md).
+Both visitor policies made 1.25× as many requests at the median.
+This bounded task cannot establish the 10× goal.
 Further templates and any upstream work remain on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)

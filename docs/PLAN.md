@@ -518,7 +518,8 @@ The following defaults come from `server._config()`. See also [the environment e
 
 ## 8. Current repository conventions
 
-- Python 3.12+ standard library only (no third-party imports anywhere).
+- Use Python 3.12+ and the standard library by default. Only reviewed,
+  pinned and audited dependencies in the project lockfiles are allowed.
 - Deterministic content: all page/file data must derive from `rng_for(path,
   tag)` or a fixed constant; never `time.time()` / `random` unseeded in
   rendered output.

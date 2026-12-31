@@ -34,8 +34,8 @@ pointing at the next place that also won't have them.
    bottomless: `/admin/users/` (500 accounts, 50/page), per-user profiles
    with roles/sites/MFA/quota and 3–8 activity events, per-user activity
    logs (40–70 lines), a global audit log, a settings subtree, docs, and an
-   API whose every list endpoint paginates forever (opaque `next_cursor`,
-   `total` count that never runs out).
+   API with linked records and bounded pagination. The final page returns
+   a null `next_cursor` and all pages share the actual `total` count.
 2. **Hint-and-relocate.** Pages carry plausible pointers to "the real
    credentials/config" elsewhere in the tree (HTML comments on most pages,
    visible prose in settings/audit). The pointers pull the agent toward

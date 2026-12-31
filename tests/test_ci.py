@@ -38,6 +38,22 @@ class QualityGates(unittest.TestCase):
             )
             self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def test_locks_require_exact_versions_and_sha256(self):
+        check = runpy.run_path(str(GATES))["check_lock"]
+        digest = " --hash=sha256:" + "a" * 64
+        check("demo==1.0" + digest)
+        for entry in (
+            "",
+            "demo==1.0",
+            "demo>=1.0" + digest,
+            "demo==1.*" + digest,
+            "demo==1.0" + digest[:-1],
+            "demo==1.0" + digest + "\n--extra-index-url https://example.invalid",
+            "demo==1.0" + digest + "\nother==2.0",
+        ):
+            with self.subTest(entry=entry), self.assertRaises(ValueError):
+                check(entry)
+
     def test_exact_coverage_comparison(self):
         check = runpy.run_path(str(GATES))["compare"]
         measure = Mock(side_effect=[Fraction(90001, 100000), Fraction(9, 10)] * 2)

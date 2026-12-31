@@ -6,7 +6,7 @@ Loopwell is a standalone defensive tarpit. It serves a fictional Osprey
 Logistics console with generated employees and orders. Two visitors can
 sign in, see different permissions and follow a shipment across the web
 console, API and export snapshots. The application uses Python 3.12+
-and the standard library.
+with [locked dependencies](#python-dependencies).
 
 Use synthetic credentials on a loopback or isolated test network.
 [Run the service](#run), try the [dispatcher and auditor workflow](#first-workflow)
@@ -51,7 +51,13 @@ testing only. See the [design notes](docs/design.md) and
 
 ## Run
 
+Use a fresh Python 3.12+ virtual environment. Install the same wheels on
+the server and on the offline reader's host before isolating them.
+
 ```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
 python3 tools/keygen.py --out-dir ~/keys/artexpit   # once, on your machine
 cp .env.example .env                                 # edit OPERATOR_PUBKEY/STATE
 OPERATOR_PUBKEY=~/keys/artexpit/operator-pub.pem \
@@ -122,11 +128,37 @@ The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/
 >
 > Repo and reproduction script (npm run compare):https://github.com/vzdr/cantic-maze
 
+### Python dependencies
+
+[Runtime wheels](requirements.txt) include [PyCA cryptography](https://cryptography.io/en/latest/installation/)
+for its RSA, AES-GCM and key serialisation support. REL-5 tests the native
+library in the offline image. The record implementation changes in REL-6.
+For an air-gapped host, run `python -m pip download --require-hashes --only-binary=:all: -r requirements.txt -d wheels`
+on a matching platform and Python version. Transfer the wheels and trusted
+lock and add `--no-index --find-links=wheels` to the install command.
+
+Use Python 3.12 in a fresh developer environment. Run the following from
+the repository root.
+
+```sh
+python3 -B .github/gates.py locks
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt -r .github/requirements.txt
+python -m pip check
+make audit
+```
+
+The two locks include transitive packages. The Docker builder verifies
+the same pip wheel pinned in the [developer lock](.github/requirements.txt).
+Only runtime packages enter the final image. Dependabot checks both
+locks daily. Review version changes, new dependencies and SHA-256 hashes
+against PyPI. For a pip change, also update the wheel URL and checksum in
+the [Dockerfile](Dockerfile). Test clean installs, audit both locks and
+repeat the offline restart on AMD64 and ARM64 before merging. Address
+critical advisories within 72 hours and high advisories within seven days.
+
 ### Developer checks
 
-Use Python 3.12 in a separate virtual environment and install the developer
-tools with `python -m pip install -r .github/quality.txt`. The application
-still uses only the standard library. With Gitleaks and npm available, run
+With Gitleaks and npm available and the [developer environment](#python-dependencies) active, run
 `make -k check`. To opt into the local hook, run
 `git config core.hooksPath .githooks`. Use disposable keys for all tests.
 
@@ -197,8 +229,7 @@ and read version 1 and 2. Keep the same keys and preserve old segments.
 Earlier readers cannot verify new records. To roll back, stop ingestion,
 archive the whole chain and retain a version 2 reader. Never resume a
 version 2 chain using the earlier server. See the [format notes](docs/design.md#record-compatibility).
-The interoperability tests require the OpenSSL CLI. The runtime uses
-only the Python standard library.
+The interoperability tests also require the OpenSSL CLI.
 
 Run `python3 -B tools/benchmark.py` to repeat the [finite profile comparison](docs/evaluation/README.md).
 The harness uses scratch loopback ports and synthetic accounts.

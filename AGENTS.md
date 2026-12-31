@@ -63,6 +63,8 @@ Dockerfile / docker-compose.yml   # container packaging (env-driven)
 
 ## Running
 
+Follow the [locked install instructions](README.md#python-dependencies) first.
+
 ```sh
 python3 tools/keygen.py --out-dir ~/keys/artexpit      # once, offline
 cp .env.example .env                                    # then edit paths
@@ -89,7 +91,8 @@ docker compose up --build -d
 
 ## Conventions (keep these)
 
-- **Python 3.12+ stdlib only.** No third-party imports anywhere.
+- Use Python 3.12+ and the standard library by default. Only reviewed,
+  pinned and audited dependencies in the project lockfiles are allowed.
 - **Deterministic content.** Static pages and files derive from
   `content.rng_for(path, tag)` or a fixed constant — same URL always renders
   the same bytes across visits and restarts. Mutable views show stable business

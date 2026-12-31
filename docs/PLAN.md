@@ -16,7 +16,7 @@ locally. Its accounts, SQLite state, linked records, exports and sealed
 telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
 Distribution remains blocked.
 The first four preview PRs are merged. The [CI checks](../README.md#developer-checks)
-are blocking. The next step is dependency management. Recheck the local
+are blocking. [Dependency controls](../README.md#python-dependencies) are in progress. Recheck the local
 image by 14 January 2027 and verify fixes before distribution.
 
 ## Release milestones
@@ -518,7 +518,8 @@ The following defaults come from `server._config()`. See also [the environment e
 
 ## 8. Current repository conventions
 
-- Python 3.12+ standard library only (no third-party imports anywhere).
+- Use Python 3.12+ and the standard library by default. Only reviewed,
+  pinned and audited dependencies in the project lockfiles are allowed.
 - Deterministic content: all page/file data must derive from `rng_for(path,
   tag)` or a fixed constant; never `time.time()` / `random` unseeded in
   rendered output.

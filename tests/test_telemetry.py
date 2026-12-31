@@ -5,9 +5,11 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from artexpit import crypto, nginx, server, stats
@@ -205,6 +207,21 @@ class TestTelemetry(unittest.TestCase):
         self.assertEqual(events[0]["bytes"], 301)
         self.assertFalse(events[0]["completed"])
         self.assertRegex(report, r"incomplete replies\s+1\b")
+
+    def test_shutdown_during_delay_records_partial_response(self):
+        # The live interrupt fixture may stop either side of a write.
+        stopping = threading.Event()
+        stopping.set()
+        server.TarpitHandler.cfg["drip_ms"] = 1
+        connection = Connection(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        handler = server.TarpitHandler(
+            connection, (PEER, 1234), SimpleNamespace(stopping=stopping)
+        )
+        self.assertTrue(handler.close_connection)
+        events, _ = self.report()
+        self.assertEqual(len(events), 1)
+        self.assertFalse(events[0]["completed"])
+        self.assertEqual(events[0]["bytes"], 256)
 
     def test_disconnect_before_headers(self):
         with patch.object(Connection, "sendall", side_effect=ConnectionResetError):

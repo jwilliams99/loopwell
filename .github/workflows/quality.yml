@@ -18,31 +18,19 @@ jobs:
       - name: Check configuration and tickets
         run: python3 .github/hygiene.py
       - run: python -m pip install -r .github/quality.txt
-      - name: Report Python baseline
-        continue-on-error: true
+      - name: Enforce Python quality and dependency checks
         run: make -k lint format types hygiene complexity audit
-      - name: Compare coverage and flag skipped tests
-        continue-on-error: true
+      - name: Reject coverage loss and skipped tests
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          measure() {
-            coverage run --source=artexpit,tools -m unittest discover -s tests 2>&1 | tee "$RUNNER_TEMP/tests"
-            coverage report | tee "$RUNNER_TEMP/coverage"
-            awk '/^TOTAL/ {print 100*($2-$3)/$2}' "$RUNNER_TEMP/coverage" > "$1"
-          }
-          if git rev-parse --verify -q "$BASE^{commit}"; then
-            git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
-            (cd "$RUNNER_TEMP/base" && measure "$RUNNER_TEMP/old")
-          else
-            echo 0 > "$RUNNER_TEMP/old"
-          fi
-          measure "$RUNNER_TEMP/new"
-          ! grep -q 'skipped=' "$RUNNER_TEMP/tests" || exit 1
-          awk 'NR==1 {old=$1} NR==2 {exit ($1 < old)}' "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
         shell: bash
+        run: |
+          if [[ "$BASE" == "0000000000000000000000000000000000000000" ]]; then
+            BASE=$(git merge-base HEAD origin/main)
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          python3 -B .github/gates.py coverage "$RUNNER_TEMP/base"
       - name: Scan application code
-        continue-on-error: true
         run: pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config p/python --severity ERROR --error artexpit tools
   security:
     runs-on: ubuntu-24.04

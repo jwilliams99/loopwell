@@ -25,16 +25,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artexpit.stats import METRICS_VERSION  # noqa: E402
 
 
-def supported_record(rec: object) -> bool:
-    """Keep incomplete measurements and unknown versions out of both totals."""
-    if not isinstance(rec, dict) or "error" in rec:
-        return False
+def _valid_fields(rec):
     for name in ("peer", "username", "path"):
         if name in rec and not isinstance(rec[name], str):
             return False
     for name in ("duration_ms", "bytes", "status"):
         if name in rec and (type(rec[name]) is not int or rec[name] < 0):
             return False
+    return True
+
+
+def supported_record(rec: object) -> bool:
+    """Keep incomplete measurements and unknown versions out of both totals."""
+    if not isinstance(rec, dict) or "error" in rec:
+        return False
+    if not _valid_fields(rec):
+        return False
     if "metrics_version" not in rec:
         return True
     if rec["metrics_version"] != METRICS_VERSION:
@@ -97,6 +103,49 @@ def summarize(peers: dict) -> None:
         print()
 
 
+def _count_request(e, rec, measured):
+    e["requests"] += 1
+    if measured:
+        e["bytes"] += rec["bytes"]
+        if not rec["completed"]:
+            e["incomplete"] += 1
+    else:
+        e["legacy_requests"] += 1
+        e["legacy_bytes"] += rec.get("bytes", 0) or 0
+    e["durations"].append(rec.get("duration_ms", 0) or 0)
+    e["top_paths"][rec.get("path", "?")] += 1
+    if len(rec.get("path", "")) > len(e["max_path"]):
+        e["max_path"] = rec.get("path", "")
+    if rec.get("status", 200) >= 400:
+        e["errors"] += 1
+
+
+def _count_auth(e, rec, measured):
+    outcome = rec.get("outcome")
+    if outcome in ("ok", "created"):
+        e["auth_ok" if measured else "legacy_ok"] += 1
+        if outcome == "created":
+            e["sessions" if measured else "legacy_sessions"] += 1
+    else:
+        e["auth_fail" if measured else "legacy_fail"] += 1
+
+
+def _count_event(peers, rec):
+    peer = rec.get("peer") or rec.get("username") or "?"
+    e = peers[peer]
+    e["first"] = e["first"] or rec.get("ts")
+    e["last"] = rec.get("ts") or e["last"]
+    measured = rec.get("metrics_version") == METRICS_VERSION
+    if measured:
+        e["has_metrics"] = True
+    if rec.get("event") == "http-request":
+        _count_request(e, rec, measured)
+    elif rec.get("event") == "auth":
+        _count_auth(e, rec, measured)
+    elif rec.get("event") in ("session_expired", "session_limit"):
+        e[rec["event"]] += 1
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -143,38 +192,7 @@ def main() -> None:
             bad += 1
             continue
         total += 1
-        peer = rec.get("peer") or rec.get("username") or "?"
-        e = peers[peer]
-        e["first"] = e["first"] or rec.get("ts")
-        e["last"] = rec.get("ts") or e["last"]
-        measured = rec.get("metrics_version") == METRICS_VERSION
-        if measured:
-            e["has_metrics"] = True
-        if rec.get("event") == "http-request":
-            e["requests"] += 1
-            if measured:
-                e["bytes"] += rec["bytes"]
-                if not rec["completed"]:
-                    e["incomplete"] += 1
-            else:
-                e["legacy_requests"] += 1
-                e["legacy_bytes"] += rec.get("bytes", 0) or 0
-            e["durations"].append(rec.get("duration_ms", 0) or 0)
-            e["top_paths"][rec.get("path", "?")] += 1
-            if len(rec.get("path", "")) > len(e["max_path"]):
-                e["max_path"] = rec.get("path", "")
-            if rec.get("status", 200) >= 400:
-                e["errors"] += 1
-        elif rec.get("event") == "auth":
-            outcome = rec.get("outcome")
-            if outcome in ("ok", "created"):
-                e["auth_ok" if measured else "legacy_ok"] += 1
-                if outcome == "created":
-                    e["sessions" if measured else "legacy_sessions"] += 1
-            else:
-                e["auth_fail" if measured else "legacy_fail"] += 1
-        elif rec.get("event") in ("session_expired", "session_limit"):
-            e[rec["event"]] += 1
+        _count_event(peers, rec)
     if args.infile != "-":
         stream.close()
     if not peers:

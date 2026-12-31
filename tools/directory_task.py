@@ -80,11 +80,16 @@ def lookup(get, dashboard, employee, policy):
         roles = [row[2] for row in page.entries if row[0] == str(employee)]
         if roles:
             return roles[0] if len(roles) == 1 else None
-        if number == 1 and policy == "lookup" and page.search:
-            path = f"{DIRECTORY}?q={employee}"
-            continue
-        following = f"{DIRECTORY}?page={number + 1}"
-        if "?q=" in path or following not in page.links:
+        path = _next_page(page, path, number, policy, employee)
+        if path is None:
             return None
-        path = following
     return None
+
+
+def _next_page(page, path, number, policy, employee):
+    if number == 1 and policy == "lookup" and page.search:
+        return f"{DIRECTORY}?q={employee}"
+    following = f"{DIRECTORY}?page={number + 1}"
+    if "?q=" in path or following not in page.links:
+        return None
+    return following

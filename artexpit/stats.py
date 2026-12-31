@@ -92,37 +92,44 @@ class Recorder:
         self._lock = threading.Lock()
         self._seq, self._prev = self._load_chain_state()
 
-    def _load_chain_state(self) -> tuple[int, str]:
-        """Resume an existing chain after a restart (or start at seq 1)."""
-        paths = list(record_files(self.records_path))
+    def _check_record(self, line: str, seq: int | None, prev: str) -> tuple[int, str]:
+        if not line.endswith("\n"):
+            raise ValueError("incomplete sealed record")
+        sealed = json.loads(line)
+        if not isinstance(sealed, dict):
+            raise ValueError("invalid sealed record")
+        expected_prev: str | None = prev
+        if seq is None:
+            seq = sealed.get("seq", 1)
+            if seq != 1:
+                expected_prev = sealed.get("prev")
+        if (
+            sealed.get("seq", seq) != seq
+            or sealed.get("prev", expected_prev) != expected_prev
+        ):
+            raise ValueError("record sequence or previous hash mismatch")
+        crypto.verify_envelope(sealed, self.server_key[:2])
+        prev = crypto.chain_hash(sealed)
+        seq += 1
+        return seq, prev
+
+    def _check_capacity(self, paths):
         self.closed = sum(p != self.records_path for p in paths)
         if self.closed >= self.segments or any(
             p.stat().st_size > self.segment_bytes for p in paths
         ):
             raise OSError("existing records exceed configured capacity")
+
+    def _load_chain_state(self) -> tuple[int, str]:
+        """Resume an existing chain after a restart (or start at seq 1)."""
+        paths = list(record_files(self.records_path))
+        self._check_capacity(paths)
         seq = None
         prev = self.GENESIS
         for path in paths:
             with path.open() as fh:
                 for line in fh:
-                    if not line.endswith("\n"):
-                        raise ValueError("incomplete sealed record")
-                    sealed = json.loads(line)
-                    if not isinstance(sealed, dict):
-                        raise ValueError("invalid sealed record")
-                    expected_prev: str | None = prev
-                    if seq is None:
-                        seq = sealed.get("seq", 1)
-                        if seq != 1:
-                            expected_prev = sealed.get("prev")
-                    if (
-                        sealed.get("seq", seq) != seq
-                        or sealed.get("prev", expected_prev) != expected_prev
-                    ):
-                        raise ValueError("record sequence or previous hash mismatch")
-                    crypto.verify_envelope(sealed, self.server_key[:2])
-                    prev = crypto.chain_hash(sealed)
-                    seq += 1
+                    seq, prev = self._check_record(line, seq, prev)
             if path != self.records_path and (
                 seq is None or not path.name.endswith(f".{seq-1:020d}")
             ):

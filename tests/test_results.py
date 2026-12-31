@@ -7,6 +7,16 @@ from pathlib import Path
 
 
 class Results(unittest.TestCase):
+    def _check_report(self, folder, groups):
+        report = (folder / "results.md").read_text()
+        for (_, scenario, _), values in groups.items():
+            self.assertEqual(len(values), 5 if scenario == "profile" else 3)
+            self.assertIn(f"{statistics.median(values):.2f}", report)
+        current = statistics.median(groups["current", "profile", "osprey"])
+        for source, target in (("reference", "osprey"), ("current", "finite")):
+            denom = statistics.median(groups[source, "profile", target])
+            self.assertIn(f"{current/denom:.2f}×", report)
+
     def test_public_results(self):
         folder = Path(__file__).resolve().parents[1] / "docs/evaluation"
         groups = {}
@@ -38,11 +48,4 @@ class Results(unittest.TestCase):
                     )
                 key = source, scenario, row["target"]
                 groups.setdefault(key, []).append(row["elapsed_ms"])
-        report = (folder / "results.md").read_text()
-        for (_, scenario, _), values in groups.items():
-            self.assertEqual(len(values), 5 if scenario == "profile" else 3)
-            self.assertIn(f"{statistics.median(values):.2f}", report)
-        current = statistics.median(groups["current", "profile", "osprey"])
-        for source, target in (("reference", "osprey"), ("current", "finite")):
-            denom = statistics.median(groups[source, "profile", target])
-            self.assertIn(f"{current/denom:.2f}×", report)
+        self._check_report(folder, groups)

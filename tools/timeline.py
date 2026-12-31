@@ -27,34 +27,45 @@ def _row(trace, requests):
     )
 
 
+def _valid_request(row):
+    return (
+        isinstance(row["trace"], str)
+        and isinstance(row.get("path"), str)
+        and all(
+            type(row.get(k)) is int and row[k] >= 0
+            for k in ("started_ms", "duration_ms", "bytes")
+        )
+    )
+
+
+def _event_type(row):
+    if isinstance(row, dict) and isinstance(row.get("event"), str):
+        return row["event"]
+    return None
+
+
 def analyse(events):
     groups = defaultdict(list)
     auth = Counter()
     unassigned = invalid = 0
     for row in events:
-        if not isinstance(row, dict) or not isinstance(row.get("event"), str):
+        event = _event_type(row)
+        if event is None:
             invalid += 1
             continue
-        if row["event"] == "auth":
+        if event == "auth":
             if row.get("outcome") in ("created", "failed"):
                 auth[row["outcome"]] += 1
             else:
                 invalid += 1
-        elif row["event"] in ("session_limit", "session_expired"):
-            auth[row["event"]] += 1
-        elif row["event"] == "http-request":
+        elif event in ("session_limit", "session_expired"):
+            auth[event] += 1
+        elif event == "http-request":
             trace = row.get("trace")
             if not trace:
                 unassigned += 1
                 continue
-            if (
-                not isinstance(trace, str)
-                or not isinstance(row.get("path"), str)
-                or any(
-                    type(row.get(k)) is not int or row[k] < 0
-                    for k in ("started_ms", "duration_ms", "bytes")
-                )
-            ):
+            if not _valid_request(row):
                 invalid += 1
                 continue
             groups[trace].append(row)

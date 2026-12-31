@@ -110,6 +110,47 @@ class TestRoutes(unittest.TestCase):
         self.assertIsNone(r.drip_ms)
         self.assertIn(b"404 Not Found", resp_body(r))
 
+    def test_archive_response_ranges(self):
+        path = "/backups/opsdb-nightly-2026-12-13.tar"
+        size = 2**31
+        for interval in ("bytes=0-0", "bytes=-32", f"bytes={size-32}-"):
+            with self.subTest(interval=interval):
+                response = self._get(path, headers={"Range": interval})
+                self.assertEqual(response.code, 206)
+                self.assertEqual(response.drip_ms, CFG["backup_chunk_ms"])
+                start, end = (
+                    (0, 0) if interval == "bytes=0-0" else (size - 32, size - 1)
+                )
+                self.assertEqual(
+                    dict(response.headers)["Content-Range"],
+                    f"bytes {start}-{end}/{size}",
+                )
+                self.assertEqual(resp_body(response), b"s" if start == 0 else bytes(32))
+        for interval in ("bytes=a-b", "bytes=4-1", "bytes=0-0,3-4"):
+            with self.subTest(interval=interval):
+                response = self._get(path, headers={"Range": interval})
+                self.assertEqual((response.code, response.length), (200, size))
+                self.assertNotIn("Content-Range", dict(response.headers))
+
+    def test_public_aliases_keep_their_access_policy(self):
+        for path, status in (
+            ("/old-console", 301),
+            ("/old-console/", 302),
+            ("/sso", 302),
+            ("/actuator/env", 403),
+            ("/debug/pprof", 401),
+            ("/reports", 503),
+            ("/admin/login", 302),
+            ("/admin/settings", 302),
+            ("/docs/missing", 404),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self._get(path).code, status)
+        schema = resp_body(self._get("/api/openapi.json"))
+        self.assertIn(b'"openapi"', schema)
+        for path in ("/api/v1/openapi.json", "/swagger.json", "/openapi.json"):
+            self.assertEqual(resp_body(self._get(path)), schema)
+
     def test_landing_has_drip(self):
         r = self._get("/")
         self.assertEqual(r.code, 200)
@@ -261,6 +302,20 @@ class TestBackups(unittest.TestCase):
                 end = min(start + length - 1, self.size - 1)
                 got = b"".join(content.backup_slice(self.name, self.size, start, end))
                 self.assertEqual(got, full[start : end + 1])
+
+    def test_archive_region_boundaries(self):
+        full = b"".join(content.backup_stream(self.name, self.size))
+        for boundary in (
+            512,
+            576,
+            self.size - 5632,
+            self.size - 5120,
+            self.size - 1024,
+        ):
+            for offset in (-1, 0, 1):
+                start = boundary + offset
+                data = content.backup_slice(self.name, self.size, start, start + 127)
+                self.assertEqual(b"".join(data), full[start : start + 128])
 
     def test_lcg_jump(self):
         seed = 12345

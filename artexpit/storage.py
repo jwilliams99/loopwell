@@ -111,21 +111,24 @@ class Store:
         finally:
             reference.close()
 
+    def _check_identity(self, db, current, identity):
+        if not 0 <= current <= len(MIGRATIONS):
+            raise ValueError("incompatible schema")
+        self._validate_schema(db, current)
+        if current:
+            saved = db.execute(
+                "SELECT scope,generator,fingerprint FROM identity WHERE id=1"
+            ).fetchone()
+            if saved != identity:
+                raise ValueError("incompatible simulation, generator or seed")
+
     def migrate(self, target):
         if not 0 <= target <= len(MIGRATIONS):
             raise ValueError("unknown migration")
         with self._transaction(write=True) as db:
             current = db.execute("PRAGMA user_version").fetchone()[0]
             identity = self.scope, self.world.version, self.world.identity
-            if not 0 <= current <= len(MIGRATIONS):
-                raise ValueError("incompatible schema")
-            self._validate_schema(db, current)
-            if current:
-                saved = db.execute(
-                    "SELECT scope,generator,fingerprint FROM identity WHERE id=1"
-                ).fetchone()
-                if saved != identity:
-                    raise ValueError("incompatible simulation, generator or seed")
+            self._check_identity(db, current, identity)
             while current != target:
                 forward = current < target
                 index = current if forward else current - 1
@@ -209,6 +212,15 @@ class Store:
         )
         return db.execute("SELECT revision FROM identity").fetchone()[0]
 
+    def _shipment_state(self, db, target):
+        baseline = self.world.get("shipments", target)
+        if not baseline:
+            raise LookupError
+        value, revision = db.execute(
+            "SELECT state,revision FROM changes WHERE shipment=?", (target,)
+        ).fetchone() or (baseline["state"], 0)
+        return value, revision
+
     def apply(self, account, target, event, expected):
         preference = target == "preferences"
         action = "preferences" if preference else "shipment"
@@ -223,12 +235,7 @@ class Store:
             if preference:
                 value, revision = self._preference(db, account.id)
             else:
-                baseline = self.world.get("shipments", target)
-                if not baseline:
-                    raise LookupError
-                value, revision = db.execute(
-                    "SELECT state,revision FROM changes WHERE shipment=?", (target,)
-                ).fetchone() or (baseline["state"], 0)
+                value, revision = self._shipment_state(db, target)
             if expected != revision:
                 raise actions.Conflict
             if preference:

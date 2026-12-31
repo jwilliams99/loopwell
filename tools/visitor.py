@@ -23,18 +23,19 @@ KINDS = ("shipments", "orders", "invoices", "payments")
 CLAIM = re.compile(r"SHP-[0-9]{6}/[A-Z]{3}/[0-9]{1,8}")
 
 
+def _open_paths(args, links):
+    if not args or len(set(args)) != len(args) or not all(key in links for key in args):
+        raise ValueError
+    return [links[key] for key in args]
+
+
 def parse(command, links):
     parts = command.split()
     if not parts or len(parts) > 9:
         raise ValueError
     verb, *args = parts
-    if (
-        verb == "open"
-        and args
-        and len(set(args)) == len(args)
-        and all(key in links for key in args)
-    ):
-        return verb, [links[key] for key in args]
+    if verb == "open":
+        return verb, _open_paths(args, links)
     if verb == "finish" and all(CLAIM.fullmatch(arg) for arg in args):
         return verb, args
     raise ValueError

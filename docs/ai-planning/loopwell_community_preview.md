@@ -70,11 +70,16 @@ including the effect of applying the agreed formatter. The REL-2 rerun
 passed lint, formatting, imports, typing and unused-code checks across
 36 Python files.
 
+REL-3 splits public routing, response construction, console pages and
+assets out of the large modules. The [request flow](../design.md#request-handling)
+keeps authentication, authorisation and recording in the server. Compare
+both Ruff and Radon against the complexity limit of ten.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | ✅ Complete | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
-| [REL-2](https://github.com/jwilliams99/loopwell/pull/29) | 🔎 Under Review | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
-| REL-3 | ⏸️ On Hold | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
+| [REL-2](https://github.com/jwilliams99/loopwell/pull/29) | ✅ Complete | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
+| [REL-3](https://github.com/jwilliams99/loopwell/pull/30) | 🔎 Under Review | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
 | REL-4 | ⏸️ On Hold | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
 
 ## Phase 2 — protect existing installations

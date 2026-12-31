@@ -175,6 +175,17 @@ class World:
             return FIXED[kind][index - 1]
         return str(index) if kind == "users" else f"{PREFIX[kind]}-{index:06d}"
 
+    def _numbered_record(self, kind, key):
+        digits = key.rsplit("-", 1)[-1]
+        if len(digits) > 6 or not digits.isascii() or not digits.isdecimal():
+            return None
+        index = int(digits)
+        if not 1 <= index <= self.size or key != self.identifier(kind, index):
+            return None
+        if kind == "users":
+            return self.employee(key)
+        return self._consignment(index)[kind]
+
     def get(self, kind, key):
         if kind not in self.resources or not isinstance(key, str):
             return None
@@ -185,15 +196,7 @@ class World:
                 "id": key,
                 "name": key.replace("-", " ").title() if kind != "sites" else key,
             }
-        digits = key.rsplit("-", 1)[-1]
-        if len(digits) > 6 or not digits.isascii() or not digits.isdecimal():
-            return None
-        index = int(digits)
-        if not 1 <= index <= self.size or key != self.identifier(kind, index):
-            return None
-        if kind == "users":
-            return self.employee(key)
-        return self._consignment(index)[kind]
+        return self._numbered_record(kind, key)
 
     def rows(self, kind, start=0, limit=None):
         if start < 0 or (limit is not None and limit < 0):

@@ -59,6 +59,15 @@ class DirectoryResults(unittest.TestCase):
         self.assertEqual(row["decisions"], paths)
         self.assertEqual(row["requests"], len(paths) + 3)
 
+    def _check_resources(self, group, prefix, report):
+        self.assertIn(
+            prefix + f"{median(r['worker_cpu_ms'] for r in group):.2f} | "
+            f"{median(r['cpu_ms'] for r in group):.2f} | "
+            f"{max(r['peak_kib'] for r in group):,} | "
+            f"{max(r['storage_bytes'] for r in group):,} |",
+            report,
+        )
+
     def check_group(self, report, target, policy, runs):
         group = [row for row in runs if row["target"] == target]
         self.assertEqual(sorted(r["employee"] for r in group), sorted(list(ROLES) * 3))
@@ -71,11 +80,5 @@ class DirectoryResults(unittest.TestCase):
             f"{median(r['body_bytes'] for r in group):,} |",
             report,
         )
-        self.assertIn(
-            prefix + f"{median(r['worker_cpu_ms'] for r in group):.2f} | "
-            f"{median(r['cpu_ms'] for r in group):.2f} | "
-            f"{max(r['peak_kib'] for r in group):,} | "
-            f"{max(r['storage_bytes'] for r in group):,} |",
-            report,
-        )
+        self._check_resources(group, prefix, report)
         return median(times), median(requests)

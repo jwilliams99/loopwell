@@ -1,0 +1,3 @@
+#!/bin/sh
+make secrets || exit 1
+make -k lint format types || echo "Advisory checks found issues. See README.md." >&2

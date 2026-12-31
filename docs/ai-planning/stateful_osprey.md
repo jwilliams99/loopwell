@@ -1,7 +1,7 @@
 Created: 2026-12-30 17:18 Australia/Sydney\
 Completed: Not completed\
-Approved by: jwilliams99 (FND-1 and FND-2)\
-Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2)\
+Approved by: jwilliams99 (standalone phases 1–5, independent reviews and PRs)\
+Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2), 2026-12-31 11:38 Australia/Sydney (standing approval)\
 Mirrors: None
 
 # Stateful Osprey Logistics
@@ -71,6 +71,7 @@ or replay tool in this workspace.
 | HTTP forms and API → SQLite | Untrusted writes, concurrent edits, stale updates and unintended disclosure | Allow only defined fields and transitions. Use scoped, parameterised operations and atomic writes. Test concurrent updates, rollback, reset and isolation. |
 | Recorder → offline tools | Secret leakage, incompatible records and incorrect totals | Keep the operator private key offline. Use a separate server signing key. Test synthetic records through verification and reporting, including restart and rotation. |
 | Network → server and storage | Unbounded connections, slow clients, oversized input and disk growth | Enforce configurable limits, timeouts and retention. Exercise disconnects, overload, full storage and graceful shutdown. Report recording failures without plaintext request data. |
+| PR branch → CI runner | Untrusted code, scanner downloads or credential disclosure | Use read-only jobs without persisted Git credentials. Verify binary checksums. Disable live credential checks and publishing. Use no deployment secrets. |
 | Future adapter → upstream | Real data entering the simulation or disrupting other visitors | Use an isolated stub only. Keep integration disabled. Require independent review, rollback tests and a separate approval before any live use. |
 
 Apply the input validation, least privilege, secret management and security
@@ -80,8 +81,8 @@ and changes to sibling projects are outside this plan.
 
 ### Delivery rules
 
-FND-1 and FND-2 are approved for separate reviews from main. Later units remain
-proposed. Keep the approved plan in Git. Recheck these gates
+The owner approved standalone implementation through independently reviewed PRs.
+An independent model checks each unit before merge. Keep the approved plan in Git. Recheck these gates
 against the implementation before each phase starts. Work in the order below.
 The first five phases deliver the standalone simulator. The last two are
 conditional and may remain on hold.
@@ -107,11 +108,12 @@ public paths, fast nginx-style 404s, range responses and loopback defaults.
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
 | FND-1 | ✅ Complete · [PR #1](https://github.com/jwilliams99/loopwell/pull/1) | Exercise HTTP dispatch. Logout clears the session and redirects. GraphQL POST reaches its JSON response. API OPTIONS, PUT, DELETE and PATCH follow the documented method policy. | Send HTTP requests through the handler, check codes, headers, bodies and one sealed request event each. Repeat on a persistent connection. |
-| FND-2 | 🔎 Under Review · [PR #2](https://github.com/jwilliams99/loopwell/pull/2) | Count body bytes written, one outcome per login attempt and one event per session expiry or limit. Distinguish new measurements from legacy totals. | Verify and summarise synthetic HEAD, 304, range, interrupted and full responses. HEAD on a 2 GiB file must report zero body bytes. One failed login must count once. |
-| FND-3 | 📝 Pending Approval | Reconcile JSON and HTML delays with configuration. Implement documented idle expiry alongside the request cap. Preserve fast static and missing routes. | Use a controlled clock for expiry, renewal, request cap and delay tests. Measure first byte and completion separately on loopback. |
-| FND-4 | 📝 Pending Approval | Bound connections, request sizes, in-memory collections and disk use. Rotate sealed records with continuity and handle SIGTERM. Document limits and recovery. | Stress small configured limits. Check shutdown, restart, rotation, verification and container reachability using temporary state. |
-| FND-5 | 📝 Pending Approval | Check the advertised record formats against published test vectors and independent implementations. Document compatibility and support for existing records. | Test encryption, signatures and key encoding with disposable fixtures. Require independent review and a versioned migration decision for any incompatibility before relying on new records. |
-| FND-6 | 📝 Pending Approval | Capture the corrected v1 baseline before changing business behaviour. Define a finite control task, stop rules and server resource limits for the evaluation. | Record revision, seed or fixture, task, client version, resource limits, delays and stop rules. Repeat the same run and explain variation. |
+| FND-2 | ✅ Complete · [PR #2](https://github.com/jwilliams99/loopwell/pull/2) | Count body bytes written, one outcome per login attempt and one event per session expiry or limit. Distinguish new measurements from legacy totals. | Verify and summarise synthetic HEAD, 304, range, interrupted and full responses. HEAD on a 2 GiB file must report zero body bytes. One failed login must count once. |
+| FND-CI | 🔎 Under Review · [PR #3](https://github.com/jwilliams99/loopwell/pull/3) | Add missing automated checks and report inherited findings. | Validate the workflow, run checks locally where available and inspect CI results. |
+| FND-3 | 🟪 Approved, awaiting start | Reconcile JSON and HTML delays with configuration. Implement documented idle expiry alongside the request cap. Preserve fast static and missing routes. | Use a controlled clock for expiry, renewal, request cap and delay tests. Measure first byte and completion separately on loopback. |
+| FND-4 | 🟪 Approved, awaiting start | Bound connections, request sizes, in-memory collections and disk use. Rotate sealed records with continuity and handle SIGTERM. Document limits and recovery. | Stress small configured limits. Check shutdown, restart, rotation, verification and container reachability using temporary state. |
+| FND-5 | 🟪 Approved, awaiting start | Check the advertised record formats against published test vectors and independent implementations. Document compatibility and support for existing records. | Test encryption, signatures and key encoding with disposable fixtures. Require independent review and a versioned migration decision for any incompatibility before relying on new records. |
+| FND-6 | 🟪 Approved, awaiting start | Capture the corrected v1 baseline before changing business behaviour. Define a finite control task, stop rules and server resource limits for the evaluation. | Record revision, seed or fixture, task, client version, resource limits, delays and stop rules. Repeat the same run and explain variation. |
 
 ### World
 
@@ -121,8 +123,8 @@ Start with a single Osprey organisation. No template framework in this phase.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| WRL-1 | 📝 Pending Approval | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
-| WRL-2 | 📝 Pending Approval | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
+| WRL-1 | 🟪 Approved, awaiting start | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
+| WRL-2 | 🟪 Approved, awaiting start | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
 
 ### Accounts
 
@@ -133,8 +135,8 @@ simulation-specific identifier independent of the visitor's IP.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| ACC-1 | 📝 Pending Approval | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
-| ACC-2 | 📝 Pending Approval | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
+| ACC-1 | 🟪 Approved, awaiting start | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
+| ACC-2 | 🟪 Approved, awaiting start | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
 
 ### Interactions
 
@@ -147,8 +149,8 @@ transition logic.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| INT-1 | 📝 Pending Approval | Save permitted profile preferences and shipment changes with one fictional audit entry per committed action. Reflect changes in related order views. | Test every state and event pair, stale writes, rollback, simultaneous edits and the dispatcher and auditor example above. |
-| INT-2 | 📝 Pending Approval | Make job status, exports and archive manifests describe a specific world revision. Preserve old snapshots. Reset one simulation without touching any other state or sealed records. | Compare HTML, JSON and exports before and after changes, restart and reset. Verify range consistency, snapshot isolation and telemetry continuity. |
+| INT-1 | 🟪 Approved, awaiting start | Save permitted profile preferences and shipment changes with one fictional audit entry per committed action. Reflect changes in related order views. | Test every state and event pair, stale writes, rollback, simultaneous edits and the dispatcher and auditor example above. |
+| INT-2 | 🟪 Approved, awaiting start | Make job status, exports and archive manifests describe a specific world revision. Preserve old snapshots. Reset one simulation without touching any other state or sealed records. | Compare HTML, JSON and exports before and after changes, restart and reset. Verify range consistency, snapshot isolation and telemetry continuity. |
 
 ### Evaluation
 
@@ -162,8 +164,8 @@ them separately. A measured shortfall is a valid benchmark result.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| EVAL-1 | 📝 Pending Approval | Add repeatable scenarios and offline per-session timelines. Report duration, gaps, distinct paths, observed transitions, requests, bytes, login churn, consistency failures and server costs. | Reconcile harness counts with sealed records. Include concurrent sessions, normal browsing, shared-IP visitors and interrupted runs. Use synthetic data. |
-| EVAL-2 | 📝 Pending Approval | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
+| EVAL-1 | 🟪 Approved, awaiting start | Add repeatable scenarios and offline per-session timelines. Report duration, gaps, distinct paths, observed transitions, requests, bytes, login churn, consistency failures and server costs. | Reconcile harness counts with sealed records. Include concurrent sessions, normal browsing, shared-IP visitors and interrupted runs. Use synthetic data. |
+| EVAL-2 | 🟪 Approved, awaiting start | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
 
 ### Templates
 
@@ -191,4 +193,4 @@ the standalone simulator has been evaluated and independently reviewed.
 
 ## Deviations
 
-None recorded
+2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.

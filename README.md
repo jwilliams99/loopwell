@@ -94,3 +94,33 @@ The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/
 > Curious what everyone thinks: where would an autonomous agent notice it was silently logged out first? And how would you test for false positives on shared corporate IPs?
 >
 > Repo and reproduction script (npm run compare):https://github.com/vzdr/cantic-maze
+
+### Developer checks
+
+Use Python 3.12 in a separate virtual environment and install the developer
+tools with `python -m pip install -r .github/quality.txt`. The application
+still uses only the standard library. With Gitleaks and npm available, run
+`make -k check`. To opt into the local hook, run
+`git config core.hooksPath .githooks`. Use disposable keys for all tests.
+
+CI checks both supported endpoints of the Python test matrix, configuration,
+90-day ticket references, secrets and duplication (50 tokens, 5% maximum).
+TruffleHog runs without live verification. Build jobs use a disposable image
+and emit a CycloneDX inventory to the job log. No image is published.
+Signing and persistent SBOM storage are required before a release pipeline
+can publish images. Repository settings remain unchanged by owner request.
+Verify check results on the exact revision before merging each PR.
+
+Initial advisory period owned by jwilliams99 through 14 January 2027 covers
+format, imports, lint, types, unused code, complexity, coverage changes,
+dependency, static and image findings. Review results on every PR. Promote
+clean checks first, then enforce the rest by that date. Budgets are 10
+cyclomatic complexity, 50 statements, five parameters and 1,000 lines per
+file. Coverage should stay level or improve. The check logs show skipped
+tests, coverage, duplication and scan results. Track first-pass rates and
+time to resolve findings in the PR and issue history.
+
+The initial Trivy scan on PR #3 reported 54 high and zero critical image
+findings. Track base image updates and rescan before any distribution.
+Treat the image as a local test fixture pending review by jwilliams99
+by 14 January 2027.

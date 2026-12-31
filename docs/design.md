@@ -109,7 +109,7 @@ Every observation — every HTTP request (`method`, `path`, `status`, `peer`,
 scavenger/edge events — becomes a **sealed record** (JSONL, one per line):
 
 ```
-{"v": 1,
+{"v": 2,
  "enc": {"alg": "RSA-OAEP-SHA256+A256GCM", "iv", "ct", "wrapped_key"},
  "seq": 12, "prev": "<sha256 of previous sealed envelope>",
  "sig": {"alg": "RSASSA-PSS-SHA256", "salt_len": 32, "value"}}
@@ -119,8 +119,8 @@ scavenger/edge events — becomes a **sealed record** (JSONL, one per line):
   wrapped with RSA-OAEP-SHA256 to the operator public key. Only the operator
   private key can read the contents — the server cannot.
 - **Integrity/origin**: the sealed envelope is signed with the server key
-  (RSASSA-PSS, salt 32). With the operator public key as trust anchor, the
-  stream can be proven to come from this server unmodified.
+  (RSASSA-PSS, salt 32). Pin the server public key separately to verify
+  origin. The operator private key is used for decryption.
 - **Tamper-evidence**: records are hash-chained — `seq` starts at 1 and
   increments, `prev` is the SHA-256 of the previous sealed envelope (genesis
   `0…0`); both fields are covered by the server signature. Deleting,
@@ -129,10 +129,25 @@ scavenger/edge events — becomes a **sealed record** (JSONL, one per line):
   `state/records.jsonl`; legacy unchained lines still participate as links.
   Every record is flushed and `fsync`ed before the next one.
 
+### Record compatibility
+
+FND-5 writes version 2 with the associated data `artexpit-v2`. It retains
+the old reader for version 1 because the old counter initialisation and
+signature encoding differ from the published formats. Version 1 is a
+Loopwell-specific format. Both versions can share one sequence. Updating
+the reader first lets operators verify either without rewriting history.
+Reject unknown versions. No fallback to a different version after a
+signature or decryption error.
+
+Tests use [NIST AES-GCM example 2 for AES-256, pages 22–23](https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Standards-and-Guidelines/documents/examples/AES_GCM.pdf)
+and OpenSSL for [RSA signatures and key wrapping](https://www.rfc-editor.org/rfc/rfc8017).
+These are interoperability checks. The implementation has no independent
+cryptographic certification.
+
 ### Telemetry event catalogue
 
 New HTTP, login and session events carry `metrics_version: 2` inside the
-encrypted payload. The envelope format and chain remain unchanged.
+encrypted payload. The payload version is independent of the envelope version.
 
 | event | fields | meaning |
 |---|---|---|

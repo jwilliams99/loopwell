@@ -70,6 +70,8 @@ an autonomous visitor's behaviour.
 
 ## Dispatch review protocol
 
+See the [measured dispatch results](dispatch.md) for the matched runs.
+
 A synthetic dispatcher wants one staged shipment per destination, with
 a paid invoice and matching settled payment. Read the shipment list in
 display order. Ignore other states. On each new destination verify the

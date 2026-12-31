@@ -69,7 +69,6 @@ the run. The [results test](../../tests/test_directory_results.py)
 recalculates both ratios and the tables. The earlier [profile comparison](results.md)
 answers a separate question and is excluded from these statistics.
 
-Keep this as a regression test. Before deciding on another template,
-evaluate a broader, bounded workflow where a visitor can choose among
-several linked records and stop voluntarily. Keep any upstream study
+Keep this as a regression test. The [dispatch evaluation](dispatch.md)
+now covers linked records and stopping on repeated destinations. Keep any upstream study
 separate and subject to its own approval.

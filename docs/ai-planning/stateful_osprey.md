@@ -128,7 +128,7 @@ Start with a single Osprey organisation. No template framework in this phase.
 
 ### Accounts
 
-**Phase 3 · 🟡 In Progress**
+**Phase 3 · 🟢 Complete**
 
 Keep account persistence separate from authentication secrets. Use a
 simulation-specific identifier independent of the visitor's IP.
@@ -136,11 +136,11 @@ simulation-specific identifier independent of the visitor's IP.
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
 | ACC-1 | ✅ Complete · [PR #10](https://github.com/jwilliams99/loopwell/pull/10) | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
-| ACC-2 | 🔎 Under Review · [PR #11](https://github.com/jwilliams99/loopwell/pull/11) | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
+| ACC-2 | ✅ Complete · [PR #11](https://github.com/jwilliams99/loopwell/pull/11) | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
 
 ### Interactions
 
-**Phase 4 · 🔵 Not Started**
+**Phase 4 · 🟡 In Progress**
 
 Apply only approved, structured changes. Give each lifecycle one explicit
 state and one transition function. Reject invalid or stale events without
@@ -149,7 +149,7 @@ transition logic.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| INT-1 | 🟪 Approved, awaiting start | Save permitted profile preferences and shipment changes with one fictional audit entry per committed action. Reflect changes in related order views. | Test every state and event pair, stale writes, rollback, simultaneous edits and the dispatcher and auditor example above. |
+| INT-1 | 🔎 Under Review · [PR #12](https://github.com/jwilliams99/loopwell/pull/12) | Save permitted profile preferences and shipment changes with one fictional audit entry per committed action. Reflect changes in related order views. | Test every state and event pair, stale writes, rollback, simultaneous edits and the dispatcher and auditor example above. |
 | INT-2 | 🟪 Approved, awaiting start | Make job status, exports and archive manifests describe a specific world revision. Preserve old snapshots. Reset one simulation without touching any other state or sealed records. | Compare HTML, JSON and exports before and after changes, restart and reset. Verify range consistency, snapshot isolation and telemetry continuity. |
 
 ### Evaluation

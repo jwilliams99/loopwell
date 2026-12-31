@@ -36,7 +36,7 @@ from http.server import BaseHTTPRequestHandler
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-from . import content, nginx, persona, stats
+from . import actions, content, nginx, persona, stats
 from .storage import Account, Store
 
 CHUNK = 256
@@ -208,12 +208,6 @@ def _checked_session(handler, sessions, token):
     return session
 
 
-def allowed(account, action):
-    if action in ("read", "reset", "preferences"):
-        return True
-    return action in ("keys", "export", "shipment") and account.role == "dispatcher"
-
-
 def _api_auth(handler, sessions):
     auth = handler.headers.get("Authorization")
     cookie = _cookies(handler).get(persona.SESSION_COOKIE, "")
@@ -264,7 +258,10 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     remaining = int(length)
     if remaining > limit:
         raise OverflowError
-    keep = handler.command == "POST" and path in ("/login", "/admin/settings/api-keys", "/admin/reset")
+    keep = handler.command == "POST" and (
+        path in ("/login", "/admin/settings/api-keys", "/admin/reset", "/admin/preferences",
+                 "/api/v1/preferences") or path.startswith(("/admin/shipments/", "/api/v1/shipments/"))
+    )
     body = bytearray()
     while remaining:
         chunk = handler.rfile.read(min(remaining, 65536))
@@ -384,10 +381,15 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
         if fail is not None:
             return fail
         world.update(account=session["account"], csrf=session["csrf"])
+        if store := cfg.get("store"):
+            world.update(store.view(session["account"].id))
         browser = handler.headers.get("Authorization") is None
         if method == "POST" and browser and not _match(handler.headers.get("X-CSRF-Token", ""), session["csrf"]):
             return _bytes(b'{"error":"csrf"}', "application/json", 403, route="json")
-        resp = _handle_api(handler, path, query, cookies, world, cfg)
+        if method == "POST" and (path.startswith("/api/v1/shipments/") or path == "/api/v1/preferences"):
+            resp = _apply(cfg, path, form, world, api=True)
+        else:
+            resp = _handle_api(handler, path, query, cookies, world, cfg)
         if browser:
             resp.headers.append(_session_cookie(cookies[persona.SESSION_COOKIE], sessions.ttl))
         return resp
@@ -400,15 +402,19 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
             return _redirect(handler, 302,
                              f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
         world.update(account=session["account"], csrf=session["csrf"])
+        if store := cfg.get("store"):
+            world.update(store.view(session["account"].id))
         if method == "POST":
             if not _match(form.get("csrf", [""])[0], session["csrf"]):
                 return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+            if path.startswith("/admin/shipments/") or path == "/admin/preferences":
+                return _apply(cfg, path, form, world, api=False)
             if path == "/admin/reset":
                 sessions.reset(session["account"])
                 resp = _redirect(handler, 302, "/login")
                 resp.headers.append(("Set-Cookie", "os_session=; Path=/; Max-Age=0"))
                 return resp
-            if path == "/admin/settings/api-keys" and not allowed(session["account"], "keys"):
+            if path == "/admin/settings/api-keys" and not actions.allowed(session["account"], "keys"):
                 return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
         resp = _handle_admin(handler, path, query, world, form, html_delay)
         resp.headers.append(_session_cookie(token, sessions.ttl))
@@ -681,7 +687,44 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
     return resp
 
 
+def _apply(cfg, path, form, world, api):
+    target = path.rsplit("/", 1)[-1]
+    try:
+        base = "/api/v1" if api else "/admin"
+        expected = "/preferences" if target == "preferences" else f"/shipments/{target}"
+        if path != base + expected:
+            raise LookupError
+        if set(form) - {"event", "revision", "csrf"} or any(len(values) != 1 for values in form.values()):
+            raise ValueError
+        revision = int(form["revision"][0])
+        version = cfg["store"].apply(world["account"], target, form["event"][0], revision)
+    except PermissionError:
+        status = 403
+    except actions.Conflict:
+        status = 409
+    except KeyError:
+        status = 400
+    except LookupError:
+        status = 404
+    except ValueError:
+        status = 400
+    else:
+        if not api:
+            return _bytes(b"", "text/html", 302, headers=[("Location", "/admin/" if target == "preferences" else path)])
+        return _text(json.dumps({"revision": revision + 1, "world_revision": version}), ctype="application/json", route="json")
+    if api:
+        return _bytes(b'{"error":"change_rejected"}', "application/json", status, route="json")
+    return _bytes(nginx.error_page(status, "Change rejected"), "text/html", status)
+
+
 def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
+    if handler.command in ("GET", "HEAD"):
+        if path == "/api/v1/history":
+            return _text(json.dumps({"items": world.get("history", [])}), ctype="application/json", route="json")
+        if path == "/api/v1/preferences":
+            return _text(json.dumps({"density": world.get("density", "comfortable"),
+                                     "revision": world.get("pref_revision", 0)}),
+                         ctype="application/json", route="json")
     parts = path[len("/api/v1/"):].rstrip("/").split("/")
     resource = parts[0] if parts and parts[0] else "items"
 
@@ -689,7 +732,7 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     if resource in ("export", "exports") and path.startswith("/api/v1/export"):
         if path in ("/api/v1/export", "/api/v1/export/"):
             if handler.command == "POST":
-                if not allowed(world["account"], "export"):
+                if not actions.allowed(world["account"], "export"):
                     return _bytes(b'{"error":"forbidden"}', "application/json", 403, route="json")
                 job_id = "exp-" + secrets.token_hex(4)
                 with _JOBS_LOCK:

@@ -216,3 +216,21 @@ API calls use a live session cookie or the same session token as a bearer
 credential. Cookie writes require the dashboard form token in the
 `X-CSRF-Token` header. Only dispatchers can issue simulated keys or create
 exports. The simulator never contacts an identity provider.
+
+### First workflow
+
+1. In a new simulation with at least two employees, sign in using two
+   separate browser profiles. The first is the dispatcher.
+2. Open `/admin/shipments/SHP-000001`. Select **Dispatch**. Check the
+   linked order, the audit log and `/api/v1/shipments/SHP-000001`.
+3. The auditor can read the new state. Only dispatchers can commit changes.
+   Change the dashboard density in one profile. Sign out and return to
+   check that the preference is private to that account.
+
+POST form-encoded `event` and the object's current `revision` to
+`/api/v1/shipments/{id}` or `/api/v1/preferences`. A staged shipment can
+take `dispatch` or `cancel`. Only a shipment in transit can take `deliver`.
+Density accepts `compact` and `comfortable`. A stale or redundant change
+returns 409. A successful response returns the updated object `revision` for the next
+edit and a separate `world_revision` for the audit trail. Recent permitted changes appear
+under `/api/v1/history`.

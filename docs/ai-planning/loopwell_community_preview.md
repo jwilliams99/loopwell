@@ -11,7 +11,7 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Phase 2 is in progress.** REL-5 is complete. REL-6 covers record compatibility. Keep the image local. The
+**Phase 2 is in progress.** REL-5 is complete. REL-6 is complete. REL-7 covers upgrade and recovery. Keep the image local. The
 [image review](../image-review.md) leaves two SQLite advisories open.
 jwilliams99 owns the follow-up by **14 January 2027**.
 
@@ -108,12 +108,24 @@ chain across a closed segment and preserved the signing key. The prior
 v2 reader opened the new entry. The v1-only reader rejected it.
 Changing the ciphertext caused verification to fail in each case.
 Both local images passed offline key creation, recording and restart.
+The [v1 scanner review](../design.md#record-compatibility) expires on
+31 March 2027. CI checks the expiry. Both independent reviewers approved
+the final change and all ten hosted jobs passed.
+
+REL-7 adds a [recovery checklist](../recovery.md). On 31 December 2026
+the ARM64 rehearsal verified fresh install and restart. A separate
+root-owned REL-5 fixture held two accounts, one export and a v2 record.
+Two copies restored from the read-only original matched file for file.
+The candidate and the prior image each continued the chain independently
+under UID 65532. Both preserved export ownership. Filling a disposable
+2 MiB filesystem stopped recording. HTTP tests covered suspension,
+acknowledgement, restart, signing key mismatch and login privacy.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [REL-5](https://github.com/jwilliams99/loopwell/pull/33) | ✅ Complete | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
-| [REL-6](https://github.com/jwilliams99/loopwell/pull/35) | 🔎 Under Review | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
-| REL-7 | ⏸️ On Hold | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
+| [REL-6](https://github.com/jwilliams99/loopwell/pull/35) | ✅ Complete | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
+| [REL-7](https://github.com/jwilliams99/loopwell/pull/36) | 🔎 Under Review | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
 
 ## Phase 3 — prepare a verifiable release
 

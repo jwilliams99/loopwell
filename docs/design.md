@@ -202,7 +202,10 @@ Authentication must succeed before decoding a v1 payload. Keep the
 operator and server keys distinct. A damaged key requires recovery
 from a trusted backup.
 
-The `Recorder` is thread-safe (one lock around seal+append).
+The `Recorder` is thread-safe (one lock around seal+append). Startup
+checks the retained chain and compares the signing key with the saved
+public key before opening the database or listening. Operators still
+need an independent trusted public key. See [recovery](recovery.md).
 
 ## Tools
 

@@ -940,14 +940,8 @@ class _Server(socketserver.ThreadingTCPServer):
 def serve() -> None:
     cfg = _config()
     cfg["state"].mkdir(parents=True, exist_ok=True)
-    stats.generate_server_keys(cfg["state"])
-    server_pub = stats.load_public_key(cfg["operator_pub"])
-    recorder = stats.Recorder(
-        server_pub,
-        cfg["state"] / "server-key.pem",
-        cfg["state"] / "records.jsonl",
-        cfg["segment_bytes"],
-        cfg["segments"],
+    recorder = stats.open_recorder(
+        cfg["state"], cfg["operator_pub"], cfg["segment_bytes"], cfg["segments"]
     )
     cfg["store"] = Store(
         cfg["state"], cfg["simulation"], content.model_for(cfg), cfg["db_pages"]

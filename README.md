@@ -74,7 +74,7 @@ Compose runs as UID and GID 65532 with a read-only root filesystem. Docker
 initialises a new named volume with writable ownership. The mounted operator
 public key must be readable by that user. Keep the operator private key offline.
 
-**Upgrading an existing volume**. Stop the old service and back up the entire
+**Upgrading an existing volume**. Follow the [upgrade and recovery checklist](docs/recovery.md). Stop the old service and back up the entire
 volume, including hidden files, SQLite sidecars, signing keys and records.
 Test the upgrade on a copy. Give UID and GID 65532 ownership of the copied
 volume root and its contents, keeping the private server key at mode 0600.
@@ -195,6 +195,8 @@ Distribution stays blocked until fixes are verified and release checks pass.
 
 ### Limits and recovery
 
+Use the [recovery checklist](docs/recovery.md) before restoring or archiving any state.
+
 Use a dedicated state directory per server. Defaults allow 32 concurrent
 connections. Excess sockets close before HTTP dispatch. Inactive socket
 reads and writes time out after 10 seconds. Bodies over 64 KiB receive
@@ -257,8 +259,8 @@ for concurrently running server processes.
 Startup applies ordered migrations and checks the generator version, seed,
 company, internal domain and size. Use a new ID to change these settings.
 The service refuses incompatible data. Back up the stopped simulation
-before an upgrade. To roll back, stop the service and restore that database
-and its matching code. The migration runner also has explicit down steps
+before an upgrade. To roll back, stop the service and follow the
+[matching state and image procedure](docs/recovery.md#roll-back). The migration runner also has explicit down steps
 for test fixtures. These remove data belonging to the dropped tables.
 Keys and sealed logs are independent of the simulation database.
 

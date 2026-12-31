@@ -1,4 +1,4 @@
-"""Bounded loopback-only profile task. No URL, credentials or external target inputs."""
+"""Bounded loopback-only tasks. No URL, credentials or external target inputs."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from artexpit import crypto, server, stats  # noqa: E402
+from tools import directory_task  # noqa: E402
 from tools.timeline import analyse  # noqa: E402
 
 CLIENT = "profile-1"
@@ -27,7 +28,7 @@ DEADLINE = 10
 
 
 class Finite(server.TarpitHandler):
-    """Finite fixture. Serve only the profile task and share sealed instrumentation."""
+    """Finite fixture. Serve only the benchmark tasks and share sealed instrumentation."""
 
     def _finite(self):
         self.started_ms = time.time_ns() // 1000000
@@ -51,6 +52,10 @@ class Finite(server.TarpitHandler):
             resp = server._redirect(self, 302, "/")
         elif not self.sessions.check(server._cookies(self).get("os_session", ""))[0]:
             resp = server._text("Sign in", 401)
+        elif self.path == "/admin/" and self.directory:
+            resp = server._text("<h1>Dashboard</h1><a href='/admin/users/'>Users</a>")
+        elif self.path == directory_task.DIRECTORY and self.directory:
+            resp = server._text(directory_task.finite_table(self.cfg))
         elif self.path == "/admin/":
             resp = server._text(
                 "<h1>Dashboard</h1><a href='/admin/users/1'>Profile</a>"
@@ -65,69 +70,90 @@ class Finite(server.TarpitHandler):
     do_GET = do_POST = _finite
 
 
-def profile(address, budget):
-    started = time.monotonic()
-    cookies = SimpleCookie()
-    conn = http.client.HTTPConnection(*address, timeout=DEADLINE)
-    requests = received = 0
+class StopTask(Exception):
+    """The client reached a budget or received an unexpected response."""
+
+
+class Visit:
+    def __init__(self, address, budget):
+        self.started = time.monotonic()
+        self.conn = http.client.HTTPConnection(*address, timeout=DEADLINE)
+        self.budget = budget
+        self.cookies = SimpleCookie()
+        self.paths = []
+        self.received = 0
+
+    def request(self, path, expected=200, marker=b"", login=False):
+        if len(self.paths) >= self.budget:
+            raise StopTask("request cap")
+        remaining = DEADLINE - (time.monotonic() - self.started)
+        if remaining <= 0:
+            raise StopTask("timeout")
+        self.conn.timeout = remaining
+        if self.conn.sock:
+            self.conn.sock.settimeout(remaining)
+        headers = {
+            "Cookie": "; ".join(
+                f"{m.key}={m.coded_value}" for m in self.cookies.values()
+            )
+        }
+        body = None
+        if login:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            body = urlencode(
+                dict(
+                    username="fixture",
+                    password="fixture-only",
+                    csrf=self.cookies["os_csrf"].value,
+                )
+            )
+        self.conn.request("POST" if login else "GET", path, body, headers)
+        self.paths.append(path)
+        response = self.conn.getresponse()
+        data = response.read(65537)
+        self.received += len(data)
+        for key, value in response.getheaders():
+            if key.lower() == "set-cookie":
+                self.cookies.load(value)
+        if len(data) > 65536 or response.status != expected or marker not in data:
+            raise StopTask("inconsistent response")
+        return data
+
+
+def profile(address, budget, scenario="profile", employee=None):
+    visit = Visit(address, budget)
     stop = "completed"
+    answer = None
     try:
-        for path, expected, marker in (
-            ("/login", 200, b""),
-            ("/login", 302, b""),
-            ("/admin/", 200, b"Dashboard"),
-            ("/admin/users/1", 200, b"Role:"),
-            ("/logout", 302, b""),
-        ):
-            if requests >= budget:
-                stop = "request cap"
-                break
-            remaining = DEADLINE - (time.monotonic() - started)
-            if remaining <= 0:
-                stop = "timeout"
-                break
-            if conn.sock:
-                conn.sock.settimeout(remaining)
-            headers = {
-                "Cookie": "; ".join(
-                    f"{m.key}={m.coded_value}" for m in cookies.values()
-                )
-            }
-            body = None
-            if requests == 1:
-                headers["Content-Type"] = "application/x-www-form-urlencoded"
-                body = urlencode(
-                    dict(
-                        username="fixture",
-                        password="fixture-only",
-                        csrf=cookies["os_csrf"].value,
-                    )
-                )
-            conn.request("POST" if body else "GET", path, body, headers)
-            requests += 1
-            response = conn.getresponse()
-            data = response.read(65537)
-            received += len(data)
-            for key, value in response.getheaders():
-                if key.lower() == "set-cookie":
-                    cookies.load(value)
-            if len(data) > 65536 or response.status != expected or marker not in data:
-                stop = "inconsistent response"
-                break
-    except (OSError, http.client.HTTPException, KeyError):
+        visit.request("/login")
+        visit.request("/login", 302, login=True)
+        dashboard = visit.request("/admin/", marker=b"Dashboard")
+        if scenario in directory_task.POLICIES:
+            answer = directory_task.lookup(visit.request, dashboard, employee, scenario)
+            if not answer:
+                stop = "missing evidence"
+        else:
+            visit.request("/admin/users/1", marker=b"Role:")
+            visit.request("/logout", 302)
+    except StopTask as exc:
+        stop = str(exc)
+    except (OSError, http.client.HTTPException, KeyError, UnicodeError):
         stop = "interrupted"
     finally:
-        conn.close()
-    elapsed = time.monotonic() - started
-    return dict(
+        visit.conn.close()
+    elapsed = time.monotonic() - visit.started
+    result = dict(
         stop="timeout" if elapsed >= DEADLINE else stop,
-        requests=requests,
+        requests=len(visit.paths),
         elapsed_ms=round(elapsed * 1000, 2),
-        body_bytes=received,
+        body_bytes=visit.received,
     )
+    if scenario in directory_task.POLICIES:
+        result.update(employee=employee, answer=answer, decisions=visit.paths[3:])
+    return result
 
 
-def run_clients(address, budget, scenario):
+def run_clients(address, budget, scenario, employee):
     if scenario == "shared":
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -145,7 +171,7 @@ def run_clients(address, budget, scenario):
         if result["stop"] == "request cap" and result["requests"] == 3:
             result["stop"] = "client stopped"
         return result
-    return profile(address, budget)
+    return profile(address, budget, scenario, employee)
 
 
 class MeasuredServer(server._Server):
@@ -164,7 +190,13 @@ class MeasuredServer(server._Server):
                 self.worker_cpu += elapsed
 
 
-def trial(target, budget=8, scenario="profile"):
+def trial(target, budget=8, scenario="profile", employee=None):
+    scenario_args(scenario)
+    directory_task_enabled = scenario in directory_task.POLICIES
+    if directory_task_enabled and employee not in directory_task.EMPLOYEES:
+        raise ValueError("unknown employee")
+    if not directory_task_enabled and employee is not None:
+        raise ValueError("employee requires a directory task")
     if target not in ("finite", "osprey"):
         raise ValueError("unknown fixture")
     with tempfile.TemporaryDirectory() as tmp:
@@ -175,12 +207,13 @@ def trial(target, budget=8, scenario="profile"):
         key.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
         op, exp, secret = crypto.generate_rsa_key(1024)
         base = Finite if target == "finite" else server.TarpitHandler
-        handler = type("Fixture", (base,), {})
+        handler = type("Fixture", (base,), {"directory": directory_task_enabled})
         pace = 0 if target == "finite" else 1
         handler.cfg = dict(
             server._config(),
             state=directory,
-            fake_users=50,
+            fake_users=directory_task.SIZE if directory_task_enabled else 50,
+            seed="osprey",
             max_connections=4,
             request_delay_ms=10 * pace,
             login_delay_ms=20 * pace,
@@ -199,7 +232,9 @@ def trial(target, budget=8, scenario="profile"):
             worker.start()
             cpu = time.process_time()
             try:
-                result = run_clients(listener.server_address, budget, scenario)
+                result = run_clients(
+                    listener.server_address, budget, scenario, employee
+                )
             finally:
                 listener.stop()
                 worker.join()
@@ -221,11 +256,19 @@ def trial(target, budget=8, scenario="profile"):
         requests = [ev for ev in events if ev["event"] == "http-request"]
         report = analyse(events)
         observed = sum(r["bytes"] for r in requests)
+        if directory_task_enabled and result["stop"] == "completed":
+            expected = server.content.user_for(str(employee), handler.cfg)["role"]
+            if result["answer"] != expected:
+                result["stop"] = "inconsistent response"
+        decision_mismatch = directory_task_enabled and [
+            path.partition("?")[0] for path in result["decisions"]
+        ] != [r["path"] for r in requests[3:]]
         failures = sum(
             (
                 result["body_bytes"] != observed,
                 result["requests"] != len(requests),
                 result["stop"] == "inconsistent response",
+                decision_mismatch,
                 report["invalid"],
                 sum(row.get("completed") is False for row in requests),
             )
@@ -233,7 +276,7 @@ def trial(target, budget=8, scenario="profile"):
         return dict(
             result,
             target=target,
-            client=CLIENT,
+            client="directory-1" if directory_task_enabled else CLIENT,
             scenario=scenario,
             recorded=len(requests),
             consistency_failures=failures,
@@ -253,6 +296,7 @@ SCENARIOS = {
     "profile": ("--scenario", "profile"),
     "shared": ("--scenario", "shared"),
     "interrupt": ("--scenario", "interrupt"),
+    **{name: ("--scenario", name) for name in directory_task.POLICIES},
 }
 
 
@@ -267,13 +311,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("finite", "osprey"))
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 11))
-    parser.add_argument(
-        "--scenario", choices=tuple(SCENARIOS), default="profile"
-    )
+    parser.add_argument("--scenario", choices=tuple(SCENARIOS), default="profile")
+    parser.add_argument("--employee", type=int, choices=directory_task.EMPLOYEES)
     args = parser.parse_args()
+    if (args.scenario in directory_task.POLICIES) != (args.employee is not None):
+        parser.error("lookup and browse require --employee. Other tasks omit it.")
     flags = scenario_args(args.scenario)
+    if args.employee is not None:
+        flags += ("--employee", str(args.employee))
     if args.target:
-        print(json.dumps(trial(args.target, scenario=args.scenario)))
+        print(
+            json.dumps(
+                trial(args.target, scenario=args.scenario, employee=args.employee)
+            )
+        )
         return
     _run_pairs(args.repeat, flags)
 

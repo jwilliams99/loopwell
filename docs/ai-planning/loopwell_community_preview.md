@@ -203,3 +203,18 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
 - Impact and remedy. Review, pin and audit the complete Python dependency
   set. Require verified wheels and test offline. No record format change.
 - Requires re-approval. Yes. Approved by jwilliams99 on 31 December 2026.
+
+### 2026-12-31 17:42 Australia/Sydney · Proposed v0.2 sequence
+
+- Recorded by Codex. The owner asked to proceed with the next milestone.
+  The [operator console draft](loopwell_operator_console.md) is available
+  for discussion before v0.1 release and archival.
+- Proposed deviation. Allow local v0.2 implementation after approval of
+  the detailed units while v0.1 distribution is on hold.
+- Reason. All nine preview units have merged. The remaining distribution
+  checks can proceed independently of isolated console development.
+- Impact. Loopwell milestone order only. Keep the v0.1 candidate separate
+  from console work. Preserve every release gate and the 14 January review.
+- Remedy. Keep the current sequence until the owner approves the change.
+  Do not publish either image or start generation.
+- Requires re-approval. Yes. Re-approved by and date pending.

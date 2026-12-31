@@ -165,12 +165,21 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
 def render_dashboard(world: dict) -> str:
     jobs = model_for(world).rows("jobs", limit=6)
     pending = model_for(world).count("jobs")
+    identity = ""
+    if account := world.get("account"):
+        user = user_for(str(account.id), world)
+        identity = (
+            f"<p>Signed in as {user['name']} · {account.role}</p>"
+            "<form action='/admin/reset' method='post'>"
+            f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
+            "<button>Reset my sessions</button></form>"
+        )
     rows = "".join(
         f"<tr><td>{job['site']}</td><td><a href='/admin/jobs/{job['id']}'>"
         f"{job['name']}</a></td><td>{job['state']}</td></tr>" for job in jobs
     )
     body = (
-        f"<h1>Dashboard</h1><p>{pending} pending background tasks.</p>"
+        f"<h1>Dashboard</h1>{identity}<p>{pending} pending background tasks.</p>"
         "<h2>Site jobs</h2><table><tr><th>Site</th><th>Job</th><th>State</th></tr>"
         f"{rows}</table>"
         "<h2>Shortcuts</h2><ul>"
@@ -469,8 +478,8 @@ _DOCS = {
         "</ul>")),
     "/docs/api.html": ("API guide", (
         "<h1>API guide</h1>"
-        "<p>All API routes live under <code>/api/v1/</code> and require a bearer "
-        "token (<code>Authorization: Bearer ospk_…</code>). Machine-readable schema: "
+        "<p>All API routes live under <code>/api/v1/</code> and require a session cookie or a bearer "
+        "session token. Cookie writes require the dashboard CSRF value in X-CSRF-Token. Machine-readable schema: "
         "<a href='/api/openapi.json'>/api/openapi.json</a>.</p>"
         "<p>Rate limits follow the platform defaults; 429 responses carry "
         "<code>Retry-After</code>. List endpoints are cursor-paginated "
@@ -613,8 +622,8 @@ def render_openapi(world: dict) -> str:
         "info": {"title": f"{persona.APP_NAME} API", "version": persona.APP_VERSION,
                  "description": f"Internal API. Tokens are issued by {persona.VAULT_HOST}."},
         "servers": [{"url": "/"}],
-        "components": {"securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}}},
-        "security": [{"bearer": []}],
+        "components": {"securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "os_session"}, "bearer": {"type": "http", "scheme": "bearer"}}},
+        "security": [{"bearer": []}, {"session": []}],
         "paths": paths,
     }
     return json.dumps(doc, indent=1)

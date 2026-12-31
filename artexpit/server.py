@@ -23,6 +23,8 @@ import json
 import hashlib
 import os
 import secrets
+import re
+import sqlite3
 import signal
 import socket
 import socketserver
@@ -35,7 +37,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 
 from . import content, nginx, persona, stats
-from .storage import Store
+from .storage import Account, Store
 
 CHUNK = 256
 BACKUP_CHUNK = 262144  # 256 KiB
@@ -64,6 +66,7 @@ def _config() -> dict:
         "simulation": env("SIMULATION_ID", "default"),
         "seed": env("WORLD_SEED", "osprey"),
         "db_pages": int(env("DATABASE_MAX_PAGES", "4096")),
+        "login_limit": int(env("LOGIN_LIMIT", "10")),
         "fake_users": int(env("FAKE_USERS", "500")),
     }
 
@@ -141,11 +144,12 @@ class Sessions:
         self.lock = threading.Lock()
         self.tokens: dict[str, dict] = {}
 
-    def create(self) -> str:
+    def create(self, account: Account) -> str:
         token = secrets.token_hex(16)
         now = time.time()
         with self.lock:
             _remember(self.tokens, token, {"created": now, "expires": now + self.ttl,
+                                           "account": account, "csrf": secrets.token_hex(16),
                                            "count": 0}, self.capacity)
         return token
 
@@ -167,6 +171,10 @@ class Sessions:
             s["count"] += 1
             return s, None
 
+    def reset(self, account):
+        with self.lock:
+            self.tokens = {t: s for t, s in self.tokens.items() if s["account"] != account}
+
     def drop(self, token: str) -> None:
         with self.lock:
             self.tokens.pop(token, None)
@@ -181,12 +189,7 @@ def _cookies(handler) -> dict:
     return {key: morsel.value for key, morsel in jar.items()}
 
 
-def _peer_attempts() -> dict:
-    global _ATTEMPTS, _ATTEMPTS_LOCK
-    return _ATTEMPTS
-
-
-_ATTEMPTS: dict[str, int] = {}
+_ATTEMPTS: dict[str, tuple[int, float, int]] = {}
 _ATTEMPTS_LOCK = threading.Lock()
 
 # Runtime state for the fake-vuln hall of mirrors (Phase E). Never persisted:
@@ -195,36 +198,44 @@ _EXPORT_JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
 
 
-def _api_auth(handler, path):
-    """Check the bearer token. Returns a Response on failure, else (token, None)."""
-    auth = handler.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        return _bytes(
-            json.dumps({"error": "unauthorized", "message": "missing bearer token"}).encode(),
-            "application/json", 401,
-            headers=[("WWW-Authenticate", 'Bearer realm="osprey"')],
-            route="json"), None
-    token = auth[len("Bearer "):].strip()
-    if token.startswith("ospk_") and len(token) == 29:
-        return _bytes(
-            json.dumps({"error": "invalid_token",
-                        "error_description": "token revoked 2026-12-02 (OS-211); "
-                                             "see /admin/settings/migration-notes"}).encode(),
-            "application/json", 401,
-            headers=[("WWW-Authenticate",
-                      'Bearer realm="osprey", error="invalid_token"')],
-            route="json"), None
-    return None, token
+def _checked_session(handler, sessions, token):
+    session, reason = sessions.check(token)
+    if reason in ("expired", "limit") and getattr(handler, "recorder", None) is not None:
+        handler.recorder.record_event(
+            f"session_{reason}", peer=handler.client_address[0],
+            metrics_version=stats.METRICS_VERSION,
+        )
+    return session
 
 
-def _method_response(handler, path, method):
+def allowed(account, action):
+    if action in ("read", "reset", "preferences"):
+        return True
+    return action in ("keys", "export", "shipment") and account.role == "dispatcher"
+
+
+def _api_auth(handler, sessions):
+    auth = handler.headers.get("Authorization")
+    cookie = _cookies(handler).get(persona.SESSION_COOKIE, "")
+    token = cookie if auth is None else (auth[7:].strip() if auth.startswith("Bearer ") else "")
+    session = _checked_session(handler, sessions, token)
+    if not session:
+        error = {"error": "unauthorized", "message": "sign in required"}
+        if token.startswith("ospk_") and len(token) == 29:
+            error = {"error": "invalid_token", "error_description": "token revoked (OS-211)"}
+        return _bytes(json.dumps(error).encode(), "application/json", 401,
+                      headers=[("WWW-Authenticate", 'Bearer realm="osprey"')], route="json"), None
+    return None, session
+
+
+def _method_response(handler, path, method, sessions):
     """Method-matrix behaviour: JSON for /api/*, nginx 405 for everything else."""
     if path.startswith("/api/"):
         if method == "OPTIONS":
             return _bytes(b"", "application/json", 200,
                           headers=[("Allow", "GET, POST, HEAD, OPTIONS")])
         if method in ("PUT", "DELETE", "PATCH"):
-            fail, _ = _api_auth(handler, path)
+            fail, _ = _api_auth(handler, sessions)
             if fail is not None:
                 return fail
             return _bytes(
@@ -253,7 +264,7 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     remaining = int(length)
     if remaining > limit:
         raise OverflowError
-    keep = handler.command == "POST" and path in ("/login", "/admin/settings/api-keys")
+    keep = handler.command == "POST" and path in ("/login", "/admin/settings/api-keys", "/admin/reset")
     body = bytearray()
     while remaining:
         chunk = handler.rfile.read(min(remaining, 65536))
@@ -288,7 +299,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     html_delay = cfg["drip_ms"]
 
     # ---- method discipline ---------------------------------------------------
-    bad = _method_response(handler, path, method)
+    bad = _method_response(handler, path, method, sessions)
     if bad is not None:
         return bad
 
@@ -352,13 +363,9 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     if path == "/login":
         if method == "POST":
             return _handle_login(handler, cfg, sessions, query, cookies, form)
-        csrf = secrets.token_hex(16)
-        error = "Session expired. Please try again." if query.get("retry") else ""
-        debug = (query.get("debug") or [""])[0] not in ("", "0", "false")
-        resp = _text(content.render_login(csrf, error, debug=debug), drip_ms=html_delay)
-        resp.headers.append(
-            ("Set-Cookie", f"{persona.CSRF_COOKIE}={csrf}; Path=/; HttpOnly; SameSite=Lax"))
-        return resp
+        return _login_page("Session expired. Please try again." if query.get("retry") else "",
+                           debug=(query.get("debug") or [""])[0] not in ("", "0", "false"))
+
     if path == "/logout":
         token = cookies.get(persona.SESSION_COOKIE)
         if token:
@@ -373,20 +380,36 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     if path == "/api/openapi.json" or path == "/openapi.json":
         return _text(content.render_openapi(world), ctype="application/json", route="json")
     if path.startswith("/api/v1/"):
-        return _handle_api(handler, path, query, cookies, world, cfg)
+        fail, session = _api_auth(handler, sessions)
+        if fail is not None:
+            return fail
+        world.update(account=session["account"], csrf=session["csrf"])
+        browser = handler.headers.get("Authorization") is None
+        if method == "POST" and browser and not _match(handler.headers.get("X-CSRF-Token", ""), session["csrf"]):
+            return _bytes(b'{"error":"csrf"}', "application/json", 403, route="json")
+        resp = _handle_api(handler, path, query, cookies, world, cfg)
+        if browser:
+            resp.headers.append(_session_cookie(cookies[persona.SESSION_COOKIE], sessions.ttl))
+        return resp
 
     # ---- admin (session required) -------------------------------------------
     if path == "/admin" or path.startswith("/admin/"):
         token = cookies.get(persona.SESSION_COOKIE)
-        session, reason = sessions.check(token or "") if token else (None, "missing")
+        session = _checked_session(handler, sessions, token or "")
         if session is None:
-            if reason in ("expired", "limit") and getattr(handler, "recorder", None) is not None:
-                handler.recorder.record_event(
-                    f"session_{reason}", peer=handler.client_address[0],
-                    metrics_version=stats.METRICS_VERSION,
-                )
             return _redirect(handler, 302,
                              f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
+        world.update(account=session["account"], csrf=session["csrf"])
+        if method == "POST":
+            if not _match(form.get("csrf", [""])[0], session["csrf"]):
+                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+            if path == "/admin/reset":
+                sessions.reset(session["account"])
+                resp = _redirect(handler, 302, "/login")
+                resp.headers.append(("Set-Cookie", "os_session=; Path=/; Max-Age=0"))
+                return resp
+            if path == "/admin/settings/api-keys" and not allowed(session["account"], "keys"):
+                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
         resp = _handle_admin(handler, path, query, world, form, html_delay)
         resp.headers.append(_session_cookie(token, sessions.ttl))
         return resp
@@ -584,50 +607,81 @@ def _session_cookie(token: str, ttl: int) -> tuple[str, str]:
             f"{persona.SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={ttl}")
 
 
+def _login_page(error="", status=200, debug=False):
+    csrf = secrets.token_hex(16)
+    resp = _text(content.render_login(csrf, error, debug=debug), code=status)
+    resp.headers.append(("Set-Cookie", f"{persona.CSRF_COOKIE}={csrf}; Path=/; HttpOnly; SameSite=Lax"))
+    return resp
+
+
+def _match(value, expected):
+    return bool(value and value.isascii() and expected.isascii() and secrets.compare_digest(value, expected))
+
+
+def _provision(store, cookies):
+    # Only a previously issued, known browser reference can resume an account.
+    visit = cookies.get("os_visitor", "")
+    def reference():
+        return hashlib.sha256(f"{store.scope}:{visit}".encode()).hexdigest()
+    if len(visit) == 64:
+        account = store.lookup(reference())
+        if account:
+            return visit, account
+    visit = secrets.token_hex(32)
+    return visit, store.provision(reference())
+
+
 def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
+    length = len(form.pop("password", [""])[0])
+    form.pop("username", None)
     started = time.monotonic()
-    username = (form.get("username") or [""])[0][:64]
-    password = (form.get("password") or [""])[0][:128]
-    csrf_sent = (form.get("csrf") or [""])[0]
-    csrf_cookie = cookies.get(persona.CSRF_COOKIE, "")
     peer = handler.client_address[0]
-
     with _ATTEMPTS_LOCK:
-        attempts = _ATTEMPTS.get(peer, 0)
-    # progressive throttling, like a real login endpoint under attack
-    _pause(handler, min(29 - cfg["request_delay_ms"] / 1000,
-                        cfg["login_delay_ms"] / 1000 + 2.0 * attempts))
+        count, since, failures = _ATTEMPTS.get(peer, (0, started, 0))
+        if started - since >= 60:
+            count, since, failures = 0, started, 0
+        limited = count >= cfg.get("login_limit", 10)
+        if not limited:
+            _remember(_ATTEMPTS, peer, (count + 1, since, failures + 1), cfg.get("capacity", 1024))
 
-    ok = True
-    why = ""
-    if csrf_cookie and csrf_sent and csrf_cookie != csrf_sent:
-        ok, why = False, "Session expired. Please try again."
-    elif len(password) < 8:
-        ok, why = False, "Invalid username or password."
-    if ok:
-        with _ATTEMPTS_LOCK:
-            _ATTEMPTS.pop(peer, None)
-        token = sessions.create()
-        target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
-        if not target.startswith("/") or target.startswith("//"):
-            target = "/admin/"
-        resp = _redirect(handler, 302, target)
-        resp.headers.append(_session_cookie(token, sessions.ttl))
+    account = None
+    if limited:
+        resp = _login_page("Too many attempts. Try again later.", 429)
+        resp.headers.append(("Retry-After", "60"))
     else:
-        with _ATTEMPTS_LOCK:
-            _remember(_ATTEMPTS, peer, min(attempts + 1, 14), cfg.get("capacity", 1024))
-        resp = _text(content.render_login(secrets.token_hex(16), why))
+        _pause(handler, min(29 - cfg["request_delay_ms"] / 1000,
+                            cfg["login_delay_ms"] / 1000 + 2.0 * failures))
+        csrf = cookies.get(persona.CSRF_COOKIE, "")
+        if not _match(form.get("csrf", [""])[0], csrf):
+            resp = _login_page("Session expired. Please try again.", 403)
+        elif length < 8:
+            resp = _login_page("Invalid username or password.")
+        else:
+            try:
+                visit, account = _provision(cfg["store"], cookies)
+            except (OverflowError, sqlite3.Error):
+                resp = _login_page("Directory unavailable.", 503)
+            else:
+                with _ATTEMPTS_LOCK:
+                    if _ATTEMPTS.get(peer) == (count + 1, since, failures + 1):
+                        _ATTEMPTS[peer] = (count + 1, since, 0)
+                sessions.drop(cookies.get(persona.SESSION_COOKIE, ""))
+                token = sessions.create(account)
+                target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
+                if not re.fullmatch(r"/admin(?:/[a-zA-Z0-9._/-]*)?", target):
+                    target = "/admin/"
+                resp = _redirect(handler, 302, target)
+                resp.headers.append(_session_cookie(token, sessions.ttl))
+                resp.headers.append(("Set-Cookie", f"os_visitor={visit}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000"))
+                resp.headers.append(("Set-Cookie", "os_csrf=; Path=/; Max-Age=0"))
     if getattr(handler, "recorder", None) is not None:
         handler.recorder.record_session(
-            "created" if ok else "failed", peer, username,
+            "created" if account else "failed", peer, str(account.id) if account else "",
             duration_ms=round((time.monotonic() - started) * 1000))
     return resp
 
 
 def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
-    fail, token = _api_auth(handler, path)
-    if fail is not None:
-        return fail
     parts = path[len("/api/v1/"):].rstrip("/").split("/")
     resource = parts[0] if parts and parts[0] else "items"
 
@@ -635,6 +689,8 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     if resource in ("export", "exports") and path.startswith("/api/v1/export"):
         if path in ("/api/v1/export", "/api/v1/export/"):
             if handler.command == "POST":
+                if not allowed(world["account"], "export"):
+                    return _bytes(b'{"error":"forbidden"}', "application/json", 403, route="json")
                 job_id = "exp-" + secrets.token_hex(4)
                 with _JOBS_LOCK:
                     _remember(_EXPORT_JOBS, job_id, {"created": time.time()},
@@ -749,19 +805,18 @@ def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
     if path == "/admin/backup-keys/":
         return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
     if path == "/admin/settings/api-keys" and handler.command == "POST":
-        label = (form.get("label") or ["reporting"])[0][:32]
         key = "ospk_" + secrets.token_hex(12)
         if getattr(handler, "recorder", None) is not None:
             handler.recorder.record_event(
-                "api_key_issued", peer=handler.client_address[0], label=label)
+                "api_key_issued", peer=handler.client_address[0])
         page = content.render_settings("/api-keys", world,
-                                       csrf=secrets.token_hex(16), issued=key)
+                                       csrf=world["csrf"], issued=key)
         return _text(page, drip_ms=html_delay)
     if path == "/admin/settings" or path.startswith("/admin/settings/"):
         sub = path[len("/admin/settings"):]
         sub_norm = sub.rstrip("/") if sub else ""
         page = content.render_settings(sub_norm, world,
-                                       csrf=secrets.token_hex(16))
+                                       csrf=world["csrf"])
         if page is None:
             return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
         return _text(page, drip_ms=html_delay)
@@ -863,7 +918,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
             if self.recorder is not None and self.recorder.failed:
                 raise OSError("recording unavailable")
             resp = handle(self, self.cfg, self.sessions)
-        except OSError:
+        except (OSError, sqlite3.Error):
             self.close_connection = True
             resp = _bytes(nginx.error_page(503, "Service Unavailable"), "text/html", 503)
         except Exception:

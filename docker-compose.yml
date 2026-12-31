@@ -33,6 +33,7 @@ services:
       SIMULATION_ID: ${SIMULATION_ID:-default}
       WORLD_SEED: ${WORLD_SEED:-osprey}
       DATABASE_MAX_PAGES: ${DATABASE_MAX_PAGES:-4096}
+      LOGIN_LIMIT: ${LOGIN_LIMIT:-10}
       FAKE_USERS: ${FAKE_USERS:-500}
     volumes:
       - ${OPERATOR_PUBKEY:-./keys/operator-pub.pem}:/keys/operator-pub.pem:ro

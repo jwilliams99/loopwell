@@ -28,6 +28,7 @@ class TestHTTPDispatch(unittest.TestCase):
         self.records = directory / "records.jsonl"
         recorder = stats.Recorder(self.operator[:2], key, self.records)
         self.sessions = server.Sessions(900, 10)
+        self.bearer = "Bearer " + self.sessions.create(server.Account(1, "dispatcher"))
         self.enterContext(
             patch.multiple(
                 server.TarpitHandler,
@@ -71,8 +72,8 @@ class TestHTTPDispatch(unittest.TestCase):
         self.assertEqual(observed, self.expected)
 
     def test_logout_invalidates_only_the_selected_session(self):
-        first = "os_session=" + self.sessions.create()
-        second = "os_session=" + self.sessions.create()
+        first = "os_session=" + self.sessions.create(server.Account(1, "dispatcher"))
+        second = "os_session=" + self.sessions.create(server.Account(1, "dispatcher"))
         self.request("GET", "/admin/", 302)
         self.request("GET", "/admin/", 200, Cookie=first)
         response, data = self.request("GET", "/logout", 302, Cookie=first)
@@ -89,7 +90,7 @@ class TestHTTPDispatch(unittest.TestCase):
     def test_idle_window_renews_both_session_and_cookie(self):
         with patch("artexpit.server.time.time") as clock:
             clock.return_value = 100
-            cookie = "os_session=" + self.sessions.create()
+            cookie = "os_session=" + self.sessions.create(server.Account(1, "dispatcher"))
             for clock.return_value in (999, 1898):
                 resp, _ = self.request("GET", "/admin/", 200, Cookie=cookie)
                 self.assertIn(cookie + ";", resp.getheader("Set-Cookie", ""))
@@ -104,7 +105,7 @@ class TestHTTPDispatch(unittest.TestCase):
         with patch("artexpit.server.time.sleep") as sleep:
             for path in ("/", "/api/v1/users"):
                 sleep.reset_mock()
-                _, data = self.request("GET", path, 200, Authorization="Bearer example")
+                _, data = self.request("GET", path, 200, Authorization=self.bearer)
                 self.assertGreater(len(data), 256)
                 self.assertEqual(
                     [c.args[0] for c in sleep.call_args_list],
@@ -113,7 +114,7 @@ class TestHTTPDispatch(unittest.TestCase):
             for path, status in (("/favicon.ico", 200), ("/missing", 404),
                                  ("/api/v1/export/absent", 404)):
                 sleep.reset_mock()
-                self.request("GET", path, status, Authorization="Bearer example")
+                self.request("GET", path, status, Authorization=self.bearer)
                 sleep.assert_not_called()
             self.request("GET", "/backups", 301)
             sleep.assert_called_once_with(0.037)
@@ -127,9 +128,9 @@ class TestHTTPDispatch(unittest.TestCase):
 
     def test_session_capacity_and_limits(self):
         sessions = server.Sessions(900, 10, capacity=2)
-        first = sessions.create()
-        second = sessions.create()
-        sessions.create()
+        first = sessions.create(server.Account(1, "dispatcher"))
+        second = sessions.create(server.Account(1, "dispatcher"))
+        sessions.create(server.Account(1, "dispatcher"))
         self.assertEqual(sessions.check(first), (None, "missing"))
         self.assertIsNotNone(sessions.check(second)[0])
         with patch.dict("os.environ", MAX_CONNECTIONS="0"):
@@ -181,7 +182,7 @@ class TestHTTPDispatch(unittest.TestCase):
             )
             self.assertEqual(json.loads(data)["error"], "unauthorized")
             response, data = self.request(
-                method, path, 405, b"{}", Authorization="Bearer example"
+                method, path, 405, b"{}", Authorization=self.bearer
             )
             self.assertEqual(response.getheader("Allow"), "GET, POST, HEAD")
             self.assertEqual(json.loads(data)["error"], "method_not_allowed")

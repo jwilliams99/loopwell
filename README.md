@@ -194,3 +194,25 @@ before an upgrade. To roll back, stop the service and restore that database
 and its matching code. The migration runner also has explicit down steps
 for test fixtures. These remove data belonging to the dropped tables.
 Keys and sealed logs are independent of the simulation database.
+
+### Simulated sign-in
+
+Use only synthetic data. Visit `/login` and enter a fictional name and any
+test password of eight or more characters. The first browser receives a
+dispatcher account and the second an auditor when the directory has room.
+A random HttpOnly browser cookie selects the same generated account on
+later visits for up to 30 days. Keep this cookie private. Clearing it starts
+a new account. Neither field on the form identifies a real person or grants
+a role. The database stores a scoped digest of the random reference.
+This simulator must never serve as authentication for a real application.
+
+Sign out to end one session. **Reset my sessions** ends all sessions for
+that fictional account. Restarting ends every active session. The server
+limits login submissions per peer per minute with `LOGIN_LIMIT`. Clients
+sharing an IP share that limit but receive distinct accounts. A full
+directory refuses new accounts. Existing browsers can still return.
+
+API calls use a live session cookie or the same session token as a bearer
+credential. Cookie writes require the dashboard form token in the
+`X-CSRF-Token` header. Only dispatchers can issue simulated keys or create
+exports. The simulator never contacts an identity provider.

@@ -34,7 +34,7 @@ class Finite(server.TarpitHandler):
             server._read_request_form(self, self.path, 65536)
             self.recorder.record_session("created", self.client_address[0], "fixture", 0)
             resp = server._redirect(self, 302, "/admin/")
-            resp.headers.append(server._session_cookie(self.sessions.create(), 60))
+            resp.headers.append(server._session_cookie(self.sessions.create(server.Account(1, "dispatcher")), 60))
         elif self.path == "/logout":
             self.sessions.drop(server._cookies(self).get("os_session", ""))
             resp = server._redirect(self, 302, "/")
@@ -116,6 +116,7 @@ def trial(target, budget=8):
         handler.cfg = dict(server._config(), state=directory, fake_users=50, max_connections=4,
                            request_delay_ms=10*pace, login_delay_ms=20*pace, drip_ms=pace,
                            timeout=3, session_ttl=60, session_max_requests=10)
+        handler.cfg["store"] = server.Store(directory, "benchmark", server.content.model_for(handler.cfg))
         handler.sessions = server.Sessions(60, 10, 16)
         handler.recorder = stats.Recorder((op, exp), key, records, 1048576, 2)
         with server._Server(("127.0.0.1", 0), handler) as listener:

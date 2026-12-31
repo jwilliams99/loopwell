@@ -68,8 +68,8 @@ class Views(unittest.TestCase):
         self.cfg = dict(CFG, fake_users=3, seed="fixture")
         self.sessions = server.Sessions(900, 200)
         self.headers = {
-            "Cookie": "os_session=" + self.sessions.create(),
-            "Authorization": "Bearer example",
+            "Cookie": "os_session=" + self.sessions.create(server.Account(1, "dispatcher")),
+
         }
 
     def fetch(self, path, status=200):

@@ -34,9 +34,12 @@ Siblings:
 artexpit/
   persona.py   # fictional org constants (company, app, version, internal DNS)
   nginx.py     # nginx-verbatim error pages, autoindex, ETag/Last-Modified
-  content.py   # deterministic world: pages, hints, API, docs, JS bundle,
-               #   favicon, backup tar streams (sparse 2 GB, O(log n) slice)
-  server.py    # routing, sessions/auth, slow drip, Range/304, discovery, recorder
+  content.py   # deterministic pages, API records, docs and backup streams
+  assets.py    # public resources, OpenAPI, JS bundle and favicon
+  public.py    # public routes and discovery
+  console.py   # authenticated console pages after access checks
+  responses.py # response chunks, redirects, Range and cache validators
+  server.py    # request routing, sessions, access checks, pacing and recording
   world.py     # generated Osprey records and stable references
   storage.py   # simulation-scoped SQLite data and migrations
   stats.py     # sealed-records Recorder (thread-safe)

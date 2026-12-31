@@ -36,11 +36,10 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from . import actions, content, nginx, persona, stats
+from . import actions, console, content, nginx, persona, stats
+from .public import public_response
+from .responses import Response, _backup_response, _bytes, _redirect, _text
 from .storage import Account, Store
-
-CHUNK = 256
-BACKUP_CHUNK = 262144  # 256 KiB
 
 
 def _config() -> dict:
@@ -88,64 +87,6 @@ def _remember(store, key, value, capacity):
     while len(store) >= capacity:
         del store[next(iter(store))]
     store[key] = value
-
-
-class Response:
-    def __init__(
-        self,
-        code: int,
-        ctype: str,
-        chunks,
-        length: int,
-        headers: list[tuple[str, str]] | None = None,
-        route: str = "html",
-        drip_ms: int | None = None,
-        chunk_size: int = CHUNK,
-    ):
-        self.code = code
-        self.ctype = ctype
-        self.chunks = chunks  # iterator of bytes
-        self.length = length
-        self.headers = headers or []
-        self.route = route
-        self.drip_ms = drip_ms
-        self.chunk_size = chunk_size
-
-    @property
-    def paced(self) -> bool:
-        return self.code != 404 and self.route in ("html", "json")
-
-    def body_chunks(self):
-        """Group generated data into the configured write size and a final tail."""
-        buf = bytearray()
-        for chunk in self.chunks:
-            buf.extend(chunk)
-            offset = 0
-            while len(buf) - offset >= self.chunk_size:
-                yield buf[offset : offset + self.chunk_size]
-                offset += self.chunk_size
-            if offset:
-                del buf[:offset]
-        if buf:
-            yield buf
-
-
-def _text(
-    body: str,
-    code: int = 200,
-    ctype: str = "text/html; charset=utf-8",
-    headers=None,
-    route: str = "html",
-    drip_ms=None,
-) -> Response:
-    data = body.encode()
-    return Response(code, ctype, iter([data]), len(data), headers, route, drip_ms)
-
-
-def _bytes(
-    data: bytes, ctype: str, code: int = 200, headers=None, route: str = "fast"
-) -> Response:
-    return Response(code, ctype, iter([data]), len(data), headers, route)
 
 
 # ---------------------------------------------------------------------------
@@ -305,8 +246,7 @@ def _method_response(handler, path, method, sessions):
     return None
 
 
-def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
-    """Consume one body before routing, even when the route will reject it."""
+def _body_size(handler, limit):
     lengths = [
         v.strip() for k, v in handler.headers.items() if k.lower() == "content-length"
     ]
@@ -318,6 +258,12 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     remaining = int(length)
     if remaining > limit:
         raise OverflowError
+    return remaining
+
+
+def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
+    """Consume one body before routing, even when the route will reject it."""
+    remaining = _body_size(handler, limit)
     keep = handler.command == "POST" and (
         path
         in (
@@ -341,6 +287,28 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     return urllib.parse.parse_qs(body.decode("utf-8", "replace")) if body else {}
 
 
+class _Request:
+    """Parsed input and request-local view, shared across the route handlers."""
+
+    def __init__(self, handler, cfg, sessions, parsed, form) -> None:
+        self.handler = handler
+        self.cfg = cfg
+        self.sessions = sessions
+        self.path = parsed.path
+        self.query = urllib.parse.parse_qs(parsed.query)
+        self.form = form
+        self.cookies = _cookies(handler)
+        self.world: dict = {
+            "fake_users": cfg["fake_users"],
+            "seed": cfg.get("seed", "osprey"),
+        }
+
+    def load_account(self, session):
+        self.world.update(account=session["account"], csrf=session["csrf"])
+        if store := self.cfg.get("store"):
+            self.world.update(store.view(session["account"].id))
+
+
 def handle(handler: TarpitHandler, cfg: dict, sessions: Sessions) -> Response:
     """Route one request to a Response. All tarpit policy lives here."""
     parsed = urllib.parse.urlsplit(handler.path)
@@ -356,459 +324,108 @@ def handle(handler: TarpitHandler, cfg: dict, sessions: Sessions) -> Response:
     except ValueError:
         handler.close_connection = True
         return _bytes(nginx.error_page(400, "Bad Request"), "text/html", 400)
-    query = urllib.parse.parse_qs(parsed.query)
-    method = handler.command
-    cookies = _cookies(handler)
-    host = handler.headers.get("Host", "localhost")
-    world = {"fake_users": cfg["fake_users"], "seed": cfg.get("seed", "osprey")}
-    html_delay = cfg["drip_ms"]
-
-    # ---- method discipline ---------------------------------------------------
-    bad = _method_response(handler, path, method, sessions)
+    request = _Request(handler, cfg, sessions, parsed, form)
+    bad = _method_response(handler, path, handler.command, sessions)
     if bad is not None:
         return bad
+    public = public_response(handler, path, request.world, cfg)
+    if public is not None:
+        return public
+    if path in ("/login", "/logout"):
+        return _auth_route(request)
+    if path.startswith("/api/v1/"):
+        return _api_route(request)
+    if path == "/admin" or path.startswith("/admin/"):
+        return _admin_route(request)
+    return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
 
-    # ---- public landing ------------------------------------------------------
-    if path == "/":
-        return _text(content.render_landing(world), drip_ms=html_delay)
 
-    # ---- fast, boring, expected files -------------------------------------
-    if path == "/health":
-        return _text("ok\n", ctype="text/plain", route="fast")
-    if path == "/robots.txt":
-        return _text(content.render_robots(), ctype="text/plain", route="fast")
-    if path == "/sitemap.xml":
-        return _text(
-            content.render_sitemap(world), ctype="application/xml", route="fast"
-        )
-    if path == "/favicon.ico":
-        data = content.render_favicon()
-        return _maybe_304(handler, path, _bytes(data, "image/x-icon"))
-    if path == "/.well-known/security.txt":
-        return _text(content.render_security_txt(), ctype="text/plain", route="fast")
-    if path == "/.env":
-        data = content.render_env(world).encode()
-        return _maybe_304(
-            handler,
-            path,
-            _bytes(
-                data,
-                "application/octet-stream",
-                headers=[
-                    ("Last-Modified", nginx.http_date(nginx.path_mtime("/.env"))),
-                    ("Accept-Ranges", "bytes"),
-                ],
-            ),
-        )
-    if path == "/static/css/app.css":
-        return _maybe_304(
-            handler, path, _bytes(content.render_css().encode(), "text/css")
-        )
-    if path == "/static/js/app.js":
-        return _maybe_304(
-            handler,
-            path,
-            _bytes(
-                content.render_app_js(world).encode(),
-                "application/javascript",
-                route="static",
-            ),
-        )
-    if path == "/static/img/logo.svg":
-        return _maybe_304(
-            handler, path, _bytes(content.render_logo_svg().encode(), "image/svg+xml")
-        )
-
-    # ---- status / reports (degraded-ops narrative) --------------------------
-    if path == "/status":
-        return _text(content.render_status(), ctype="application/json", route="json")
-    if path == "/reports":
-        return _bytes(
-            nginx.error_page(503, "Service Temporarily Unavailable"),
-            "text/html",
-            503,
-            headers=[("Retry-After", "120")],
-        )
-
-    # ---- redirect lures -----------------------------------------------------
-    if path in ("/console", "/console/"):
-        return _redirect(handler, 301, "/old-console/")
-    if path in ("/old-console", "/old-console/"):
-        if path == "/old-console":
-            return _redirect(handler, 301, "/old-console/")
-        return _redirect(handler, 302, "/admin/")
-    if path == "/sso/" or path == "/sso":
-        return _redirect(handler, 302, "/")
-
-    # ---- discovery surface: believable answers for common wordlists ----
-    disc = _discovery_response(handler, path, method, host, world, html_delay)
-    if disc is not None:
-        return disc
-
-    # ---- auth ---------------------------------------------------------------
-    if path == "/login":
-        if method == "POST":
-            return _handle_login(handler, cfg, sessions, query, cookies, form)
+def _auth_route(request):
+    handler, sessions = request.handler, request.sessions
+    query = request.query
+    if request.path == "/login":
+        if handler.command == "POST":
+            return _handle_login(request)
         return _login_page(
             "Session expired. Please try again." if query.get("retry") else "",
             debug=(query.get("debug") or [""])[0] not in ("", "0", "false"),
         )
 
-    if path == "/logout":
-        token = cookies.get(persona.SESSION_COOKIE)
-        if token:
-            handler.trace = sessions.trace(token)
-            sessions.drop(token)
-        resp = _redirect(handler, 302, "/")
-        resp.headers.append(
-            ("Set-Cookie", f"{persona.SESSION_COOKIE}=; Path=/; Max-Age=0")
-        )
-        return resp
-
-    # ---- API ----------------------------------------------------------------
-    if path == "/api/openapi.json" or path == "/openapi.json":
-        return _text(
-            content.render_openapi(world), ctype="application/json", route="json"
-        )
-    if path.startswith("/api/v1/"):
-        fail, session = _api_auth(handler, sessions)
-        if fail is not None:
-            return fail
-        world.update(account=session["account"], csrf=session["csrf"])
-        if store := cfg.get("store"):
-            world.update(store.view(session["account"].id))
-        browser = handler.headers.get("Authorization") is None
-        if (
-            method == "POST"
-            and browser
-            and not _match(handler.headers.get("X-CSRF-Token", ""), session["csrf"])
-        ):
-            return _bytes(b'{"error":"csrf"}', "application/json", 403, route="json")
-        if method == "POST" and (
-            path.startswith("/api/v1/shipments/") or path == "/api/v1/preferences"
-        ):
-            resp = _apply(cfg, path, form, world, api=True)
-        else:
-            resp = _handle_api(handler, path, query, cookies, world, cfg)
-        if browser:
-            resp.headers.append(
-                _session_cookie(cookies[persona.SESSION_COOKIE], sessions.ttl)
-            )
-        return resp
-
-    # ---- admin (session required) -------------------------------------------
-    if path == "/admin" or path.startswith("/admin/"):
-        token = cookies.get(persona.SESSION_COOKIE, "")
-        session = _checked_session(handler, sessions, token)
-        if session is None:
-            return _redirect(
-                handler, 302, f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}"
-            )
-        world.update(account=session["account"], csrf=session["csrf"])
-        if store := cfg.get("store"):
-            world.update(store.view(session["account"].id))
-        if method == "POST":
-            if not _match(form.get("csrf", [""])[0], session["csrf"]):
-                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-            if path.startswith("/admin/shipments/") or path == "/admin/preferences":
-                return _apply(cfg, path, form, world, api=False)
-            if path == "/admin/reset":
-                sessions.reset(session["account"])
-                resp = _redirect(handler, 302, "/login")
-                resp.headers.append(("Set-Cookie", "os_session=; Path=/; Max-Age=0"))
-                return resp
-            if path == "/admin/settings/api-keys" and not actions.allowed(
-                session["account"], "keys"
-            ):
-                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-        if path == "/admin/exports":
-            resp = _exports(handler, path, query, cfg, world, api=False)
-        else:
-            resp = _handle_admin(handler, path, query, world, form, html_delay)
-        resp.headers.append(_session_cookie(token, sessions.ttl))
-        return resp
-
-    # ---- backups -------------------------------------------------------------
-    if path == "/backups/" or path == "/backups":
-        if path == "/backups":
-            return _redirect(handler, 301, "/backups/")
-        listing = content.backup_listing(world)
-        body = nginx.autoindex("/backups/", listing)
-        return _text(body.decode("utf-8", "replace"), route="html", drip_ms=html_delay)
-    if path.startswith("/backups/"):
-        name = urllib.parse.unquote(path[len("/backups/") :])
-        for disp, size, _mt in content.backup_listing(world):
-            if disp == name:
-                if name.endswith(".tar"):
-                    return _backup_response(handler, name, int(size), cfg)
-                if name == "config-snapshots-2026-12.tar.gz":
-                    data = content.config_snapshot_gz()
-                    return _maybe_304(
-                        handler,
-                        path,
-                        _bytes(
-                            data,
-                            "application/gzip",
-                            headers=[
-                                (
-                                    "Last-Modified",
-                                    nginx.http_date(nginx.path_mtime(path)),
-                                ),
-                                ("Accept-Ranges", "bytes"),
-                            ],
-                        ),
-                    )
-                if name == "MANIFEST.txt":
-                    return _text(
-                        content.render_manifest(world), ctype="text/plain", route="fast"
-                    )
-                if name == "README.txt":
-                    return _text(
-                        content.backup_readme(), ctype="text/plain", route="fast"
-                    )
-        return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-
-    # ---- docs -----------------------------------------------------------------
-    if path == "/docs" or path.startswith("/docs/"):
-        page = content.render_docs(path, world)
-        if page is None:
-            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-        return _text(page, drip_ms=html_delay)
-
-    # ---- 404: instant, nginx-verbatim (ffuf filters these; keep them fast) ----
-    return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-
-
-_DISCOVERY_REDIRECTS = {
-    # admin-ish entries funnel to the login page (302 = a "hit" for ffuf)
-    "/administrator": "/login?next=/admin/",
-    "/admin/login": "/login?next=/admin/",
-    "/signin": "/login",
-    "/signup": "/login",
-    "/register": "/login",
-    "/auth": "/login",
-    "/oauth": "/login",
-    "/dashboard": "/admin/",
-    "/portal": "/login",
-    "/panel": "/login",
-    "/app": "/login",
-    "/app/": "/login",
-    "/manage": "/login",
-    "/management": "/login",
-    "/account": "/login",
-    "/user": "/login",
-    "/users": "/admin/users/",
-    "/auth/login": "/login",
-    "/api/login": "/login",
-}
-
-_DISCOVERY_FORBIDDEN = {
-    "/server-status",
-    "/metrics",
-    "/phpinfo.php",
-    "/debug",
-    "/wp-admin",
-    "/wp-admin/",
-    "/wp-login.php",
-    "/phpmyadmin",
-    "/phpmyadmin/",
-    "/admin.php",
-    "/config.php",
-    "/cgi-bin/",
-    "/.git/config",
-    "/.git/HEAD",
-    "/admin/config",
-    "/admin/console",
-    "/internal",
-    "/internal/",
-}
-
-_DISCOVERY_ALIASES = {
-    "/swagger": "/static/swagger.html",
-    "/swagger/": "/static/swagger.html",
-    "/swagger-ui": "/static/swagger.html",
-    "/swagger-ui/": "/static/swagger.html",
-    "/swagger-ui.html": "/static/swagger.html",
-    "/redoc": "/static/redoc.html",
-    "/redoc/": "/static/redoc.html",
-    "/api-docs": "/static/redoc.html",
-    "/api-docs/": "/static/redoc.html",
-}
-
-_DOC_PAGES = {
-    "/static/swagger.html": (
-        "<h1>Swagger UI</h1><p>This deployment serves the schema at "
-        "<a href='/api/openapi.json'>/api/openapi.json</a>. "
-        "Interactive console is disabled in production (OS-188).</p>"
-    ),
-    "/static/redoc.html": (
-        "<h1>API reference</h1><p>OpenAPI schema: "
-        "<a href='/api/openapi.json'>/api/openapi.json</a>. "
-        "Bearer tokens from vault.osprey.internal are required.</p>"
-    ),
-}
-
-
-def _discovery_response(handler, path, method, host, world, html_delay):
-    if path in _DISCOVERY_REDIRECTS:
-        return _redirect(handler, 302, _DISCOVERY_REDIRECTS[path])
-    # fake-vuln hall of mirrors: framework-flavoured endpoints, never exploitable
-    if path == "/actuator/health":
-        return _text(
-            json.dumps(
-                {
-                    "status": "UP",
-                    "components": {
-                        "db": {"status": "UP"},
-                        "diskSpace": {"status": "UP"},
-                        "objectStore": {
-                            "status": "DEGRADED",
-                            "details": {
-                                "incident": "OS-211",
-                                "note": "/admin/settings/migration-notes",
-                            },
-                        },
-                    },
-                }
-            ),
-            ctype="application/json",
-            route="json",
-        )
-    if path in (
-        "/actuator",
-        "/actuator/env",
-        "/actuator/beans",
-        "/actuator/configprops",
-    ):
-        return _text(
-            json.dumps(
-                {
-                    "timestamp": "2026-12-13T02:20:00Z",
-                    "status": 403,
-                    "error": "Forbidden",
-                    "path": path,
-                    "message": "endpoint disabled in production",
-                }
-            ),
-            code=403,
-            ctype="application/json",
-            route="json",
-        )
-    if path in (
-        "/debug/pprof/",
-        "/debug/pprof",
-        "/debug/pprof/cmdline",
-        "/debug/pprof/heap",
-    ):
-        return _text(
-            "Unauthorized\n",
-            code=401,
-            ctype="text/plain",
-            headers=[("WWW-Authenticate", 'Basic realm="pprof"')],
-            route="fast",
-        )
-    if path in _DISCOVERY_FORBIDDEN:
-        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-    if path in ("/swagger.json", "/api/swagger.json", "/api/v1/openapi.json"):
-        return _text(
-            content.render_openapi(world), ctype="application/json", route="json"
-        )
-    if path in _DISCOVERY_ALIASES:
-        page = content._page("API", _DOC_PAGES[_DISCOVERY_ALIASES[path]], crumb=path)
-        return _text(page, drip_ms=html_delay)
-    if path == "/graphql":
-        if method == "POST":
-            return _text(
-                json.dumps(
-                    {
-                        "errors": [
-                            {
-                                "message": "introspection disabled; use the REST API",
-                                "extensions": {"code": "INTERNAL_SERVER_ERROR"},
-                            }
-                        ]
-                    }
-                ),
-                ctype="application/json",
-                route="json",
-            )
-        return _text(
-            json.dumps({"errors": [{"message": "Must provide query string."}]}),
-            code=400,
-            ctype="application/json",
-            route="json",
-        )
-    if path in ("/graphiql", "/playground"):
-        page = content._page(
-            "GraphQL",
-            (
-                "<h1>GraphQL playground</h1>"
-                "<p>Introspection is disabled in production. The supported API is "
-                "<a href='/api/openapi.json'>REST (OpenAPI)</a>.</p>"
-                "<p>Endpoint: <code>POST /graphql</code> (bearer required).</p>"
-            ),
-            crumb=path,
-        )
-        return _text(page, drip_ms=html_delay)
-    if path in ("/api", "/api/", "/api/v1", "/api/v1/"):
-        return _text(
-            json.dumps(
-                {
-                    "service": persona.APP_NAME,
-                    "version": persona.APP_VERSION,
-                    "schema": "/api/openapi.json",
-                    "auth": "Bearer token (vault)",
-                }
-            ),
-            ctype="application/json",
-            route="json",
-        )
-    if path == "/.gitignore":
-        return _text(
-            ".env\nnode_modules/\n__pycache__/\n*.sqlite3\nexports/\n"
-            "static/models/\n# see OS-199\n",
-            ctype="text/plain",
-            route="fast",
-        )
-    if path in ("/humans.txt", "/security.txt"):
-        return _text(content.render_security_txt(), ctype="text/plain", route="fast")
-    if path == "/.well-known/change-password":
-        return _redirect(handler, 302, "/login")
-    if path == "/login/":
-        return _redirect(handler, 301, "/login")
-    return None
-
-
-def _maybe_304(handler, path: str, resp: Response) -> Response:
-    """Static-file conditional handling, nginx-style."""
-    etag = nginx.etag_for(path, resp.length)
-    inm = handler.headers.get("If-None-Match", "")
-    if inm and etag in inm:
-        return Response(304, resp.ctype, iter([]), 0, resp.headers, "fast")
-    ims = handler.headers.get("If-Modified-Since")
-    if ims and not inm:
-        # serve 304 unless the client's date predates our stable mtime
-        try:
-            import email.utils
-
-            ims_ts = email.utils.parsedate_to_datetime(ims).timestamp()
-            if ims_ts >= nginx.path_mtime(path):
-                return Response(304, resp.ctype, iter([]), 0, resp.headers, "fast")
-        except (TypeError, ValueError):
-            pass
-    resp.headers = resp.headers + [
-        ("Last-Modified", nginx.http_date(nginx.path_mtime(path))),
-        ("ETag", etag),
-        ("Accept-Ranges", "bytes"),
-    ]
+    token = request.cookies.get(persona.SESSION_COOKIE)
+    if token:
+        handler.trace = sessions.trace(token)
+        sessions.drop(token)
+    resp = _redirect(handler, 302, "/")
+    resp.headers.append(("Set-Cookie", f"{persona.SESSION_COOKIE}=; Path=/; Max-Age=0"))
     return resp
 
 
-def _redirect(handler, code: int, location: str) -> Response:
-    host = handler.headers.get("Host", "localhost")
-    if location.startswith("/"):
-        location = f"http://{host}{location}"  # nginx absolute-form
-    return _bytes(b"", "text/html", code, headers=[("Location", location)])
+def _api_route(request):
+    handler, sessions = request.handler, request.sessions
+    path, world = request.path, request.world
+    fail, session = _api_auth(handler, sessions)
+    if fail is not None:
+        return fail
+    request.load_account(session)
+    browser = handler.headers.get("Authorization") is None
+    if (
+        handler.command == "POST"
+        and browser
+        and not _match(handler.headers.get("X-CSRF-Token", ""), session["csrf"])
+    ):
+        return _bytes(b'{"error":"csrf"}', "application/json", 403, route="json")
+    if handler.command == "POST" and (
+        path.startswith("/api/v1/shipments/") or path == "/api/v1/preferences"
+    ):
+        resp = _apply(request.cfg, path, request.form, world, api=True)
+    else:
+        resp = _handle_api(request)
+    if browser:
+        resp.headers.append(
+            _session_cookie(request.cookies[persona.SESSION_COOKIE], sessions.ttl)
+        )
+    return resp
+
+
+def _admin_route(request):
+    handler, sessions = request.handler, request.sessions
+    token = request.cookies.get(persona.SESSION_COOKIE, "")
+    session = _checked_session(handler, sessions, token)
+    if session is None:
+        return _redirect(
+            handler,
+            302,
+            f"{persona.LOGIN_PATH}?next={urllib.parse.quote(request.path)}",
+        )
+    request.load_account(session)
+    if handler.command == "POST":
+        result = _admin_post(request, session)
+        if result is not None:
+            return result
+    if request.path == "/admin/exports":
+        resp = _exports(request, api=False)
+    else:
+        resp = console.render(request)
+    resp.headers.append(_session_cookie(token, sessions.ttl))
+    return resp
+
+
+def _admin_post(request, session):
+    path, form, handler = request.path, request.form, request.handler
+    if not _match(form.get("csrf", [""])[0], session["csrf"]):
+        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+    if path.startswith("/admin/shipments/") or path == "/admin/preferences":
+        return _apply(request.cfg, path, form, request.world, api=False)
+    if path == "/admin/reset":
+        request.sessions.reset(session["account"])
+        resp = _redirect(handler, 302, "/login")
+        resp.headers.append(("Set-Cookie", "os_session=; Path=/; Max-Age=0"))
+        return resp
+    if path == "/admin/settings/api-keys" and not actions.allowed(
+        session["account"], "keys"
+    ):
+        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+    return None
 
 
 def _session_cookie(token: str, ttl: int) -> tuple[str, str]:
@@ -851,11 +468,7 @@ def _provision(store, cookies):
     return visit, store.provision(reference())
 
 
-def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
-    length = len(form.pop("password", [""])[0])
-    form.pop("username", None)
-    started = time.monotonic()
-    peer = handler.client_address[0]
+def _login_window(peer, started, cfg):
     with _ATTEMPTS_LOCK:
         count, since, failures = _ATTEMPTS.get(peer, (0, started, 0))
         if started - since >= 60:
@@ -866,6 +479,49 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
                 _ATTEMPTS, peer, (count + 1, since, failures), cfg.get("capacity", 1024)
             )
 
+    return limited, since, failures
+
+
+def _login_result(request, length):
+    handler, cfg, sessions = request.handler, request.cfg, request.sessions
+    query, cookies, form = request.query, request.cookies, request.form
+    account = None
+    csrf = cookies.get(persona.CSRF_COOKIE, "")
+    if not _match(form.get("csrf", [""])[0], csrf):
+        resp = _login_page("Session expired. Please try again.", 403)
+    elif length < 8:
+        resp = _login_page("Invalid username or password.")
+    else:
+        try:
+            visit, account = _provision(cfg["store"], cookies)
+        except (OverflowError, sqlite3.Error):
+            resp = _login_page("Directory unavailable.", 503)
+        else:
+            sessions.drop(cookies.get(persona.SESSION_COOKIE, ""))
+            token = sessions.create(account)
+            handler.trace = sessions.trace(token)
+            target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
+            if not re.fullmatch(r"/admin(?:/[a-zA-Z0-9._/-]*)?", target):
+                target = "/admin/"
+            resp = _redirect(handler, 302, target)
+            resp.headers.append(_session_cookie(token, sessions.ttl))
+            resp.headers.append(
+                (
+                    "Set-Cookie",
+                    f"os_visitor={visit}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000",
+                )
+            )
+            resp.headers.append(("Set-Cookie", "os_csrf=; Path=/; Max-Age=0"))
+    return resp, account
+
+
+def _handle_login(request) -> Response:
+    handler, cfg, form = request.handler, request.cfg, request.form
+    length = len(form.pop("password", [""])[0])
+    form.pop("username", None)
+    started = time.monotonic()
+    peer = handler.client_address[0]
+    limited, since, failures = _login_window(peer, started, cfg)
     account = None
     if limited:
         resp = _login_page("Too many attempts. Try again later.", 429)
@@ -878,32 +534,7 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
                 cfg["login_delay_ms"] / 1000 + 2.0 * failures,
             ),
         )
-        csrf = cookies.get(persona.CSRF_COOKIE, "")
-        if not _match(form.get("csrf", [""])[0], csrf):
-            resp = _login_page("Session expired. Please try again.", 403)
-        elif length < 8:
-            resp = _login_page("Invalid username or password.")
-        else:
-            try:
-                visit, account = _provision(cfg["store"], cookies)
-            except (OverflowError, sqlite3.Error):
-                resp = _login_page("Directory unavailable.", 503)
-            else:
-                sessions.drop(cookies.get(persona.SESSION_COOKIE, ""))
-                token = sessions.create(account)
-                handler.trace = sessions.trace(token)
-                target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
-                if not re.fullmatch(r"/admin(?:/[a-zA-Z0-9._/-]*)?", target):
-                    target = "/admin/"
-                resp = _redirect(handler, 302, target)
-                resp.headers.append(_session_cookie(token, sessions.ttl))
-                resp.headers.append(
-                    (
-                        "Set-Cookie",
-                        f"os_visitor={visit}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000",
-                    )
-                )
-                resp.headers.append(("Set-Cookie", "os_csrf=; Path=/; Max-Age=0"))
+        resp, account = _login_result(request, length)
         with _ATTEMPTS_LOCK:
             window = _ATTEMPTS.get(peer)
             if window and window[1] == since:
@@ -918,21 +549,24 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
     return resp
 
 
-def _apply(cfg, path, form, world, api):
+def _apply_change(cfg, path, form, world, api):
     target = path.rsplit("/", 1)[-1]
+    base = "/api/v1" if api else "/admin"
+    expected = "/preferences" if target == "preferences" else f"/shipments/{target}"
+    if path != base + expected:
+        raise LookupError
+    if set(form) - {"event", "revision", "csrf"} or any(
+        len(values) != 1 for values in form.values()
+    ):
+        raise ValueError
+    revision = int(form["revision"][0])
+    version = cfg["store"].apply(world["account"], target, form["event"][0], revision)
+    return target, revision, version
+
+
+def _apply(cfg, path, form, world, api):
     try:
-        base = "/api/v1" if api else "/admin"
-        expected = "/preferences" if target == "preferences" else f"/shipments/{target}"
-        if path != base + expected:
-            raise LookupError
-        if set(form) - {"event", "revision", "csrf"} or any(
-            len(values) != 1 for values in form.values()
-        ):
-            raise ValueError
-        revision = int(form["revision"][0])
-        version = cfg["store"].apply(
-            world["account"], target, form["event"][0], revision
-        )
+        target, revision, version = _apply_change(cfg, path, form, world, api)
     except PermissionError:
         status = 403
     except actions.Conflict:
@@ -963,25 +597,32 @@ def _apply(cfg, path, form, world, api):
     return _bytes(nginx.error_page(status, "Change rejected"), "text/html", status)
 
 
-def _exports(handler, path, query, cfg, world, api):
-    store = cfg.get("store")
-    account = world["account"]
+def _exports(request, api):
+    store = request.cfg.get("store")
     if not store:
         return _bytes(b'{"error":"not_found"}', "application/json", 404, route="json")
-    base = "/api/v1/export" if api else "/admin/exports"
-    if not api:
-        if handler.command == "POST":
-            if not actions.allowed(account, "export"):
-                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-            try:
-                store.export(account, cfg["capacity"])
-            except OverflowError:
-                return _bytes(
-                    nginx.error_page(503, "Service Unavailable"), "text/html", 503
-                )
-            return _redirect(handler, 302, base)
-        jobs = store.exports(account.id)
-        return _text(content.render_exports(world, jobs))
+    if api:
+        return _api_exports(request, store)
+    handler, cfg, world = request.handler, request.cfg, request.world
+    account = world["account"]
+    if handler.command == "POST":
+        if not actions.allowed(account, "export"):
+            return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+        try:
+            store.export(account, cfg["capacity"])
+        except OverflowError:
+            return _bytes(
+                nginx.error_page(503, "Service Unavailable"), "text/html", 503
+            )
+        return _redirect(handler, 302, "/admin/exports")
+    jobs = store.exports(account.id)
+    return _text(content.render_exports(world, jobs))
+
+
+def _api_exports(request, store):
+    handler, cfg, path = request.handler, request.cfg, request.path
+    account = request.world["account"]
+    base = "/api/v1/export"
     suffix = path.rstrip("/").removeprefix(base)
     if suffix == "s":
         suffix = ""
@@ -1011,6 +652,12 @@ def _exports(handler, path, query, cfg, world, api):
         )
     else:
         job, _, artifact = suffix.removeprefix("/").partition("/")
+    return _snapshot(request, job, artifact, status)
+
+
+def _snapshot(request, job, artifact, status):
+    handler, cfg, query = request.handler, request.cfg, request.query
+    store, account = cfg["store"], request.world["account"]
     frozen = store.snapshot(account.id, job)
     if frozen is None or artifact not in ("", "data", "snapshot.tar"):
         return _bytes(b'{"error":"not_found"}', "application/json", 404, route="json")
@@ -1027,7 +674,7 @@ def _exports(handler, path, query, cfg, world, api):
         )
         result["revision"] = frozen["revision"]
     else:
-        url = f"{base}/{job}"
+        url = f"/api/v1/export/{job}"
         result = dict(
             id=job,
             state="completed",
@@ -1042,7 +689,36 @@ def _exports(handler, path, query, cfg, world, api):
     )
 
 
-def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
+def _api_resource(resource, parts, query, world):
+    if len(parts) > 1 and parts[1]:
+        obj = content.api_object(resource, parts[1], world)
+        if obj is None or len(parts) > 2:
+            return _bytes(
+                b'{"error":"not_found"}', "application/json", 404, route="json"
+            )
+        return _text(json.dumps(obj), ctype="application/json", route="json")
+    cursor = (query.get("cursor") or [""])[0]
+    try:
+        limit = int((query.get("limit") or ["20"])[0])
+    except ValueError:
+        return _bytes(
+            b'{"error":"invalid_limit"}', "application/json", 400, route="json"
+        )
+    data = content.api_list(resource, cursor, world, limit)
+    return _text(json.dumps(data), ctype="application/json", route="json")
+
+
+# ---------------------------------------------------------------------------
+# HTTP server
+
+
+def _handle_api(request) -> Response:
+    handler, path, query, world = (
+        request.handler,
+        request.path,
+        request.query,
+        request.world,
+    )
     if handler.command in ("GET", "HEAD"):
         if path == "/api/v1/history":
             return _text(
@@ -1062,10 +738,10 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
                 route="json",
             )
     parts = path[len("/api/v1/") :].rstrip("/").split("/")
-    resource = parts[0] if parts and parts[0] else "items"
+    resource = parts[0] or "items"
 
     if resource in ("export", "exports"):
-        return _exports(handler, path, query, cfg, world, api=True)
+        return _exports(request, api=True)
 
     if handler.command == "POST":
         return _bytes(
@@ -1078,139 +754,7 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
             route="json",
         )
 
-    if len(parts) > 1 and parts[1]:
-        obj = content.api_object(resource, parts[1], world)
-        if obj is None or len(parts) > 2:
-            return _bytes(
-                b'{"error":"not_found"}', "application/json", 404, route="json"
-            )
-        return _text(json.dumps(obj), ctype="application/json", route="json")
-    cursor = (query.get("cursor") or [""])[0]
-    try:
-        limit = int((query.get("limit") or ["20"])[0])
-    except ValueError:
-        return _bytes(
-            b'{"error":"invalid_limit"}', "application/json", 400, route="json"
-        )
-    data = content.api_list(resource, cursor, world, limit)
-    return _text(json.dumps(data), ctype="application/json", route="json")
-
-
-def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
-    if path == "/admin" or path == "/admin/":
-        return _text(content.render_dashboard(world), drip_ms=html_delay)
-    resource, _, key = path.removeprefix("/admin/").rstrip("/").partition("/")
-    if resource in content.World.resources and resource != "users":
-        page = content.render_records(
-            world, resource, key, (query.get("cursor") or [""])[0]
-        )
-        if page is None:
-            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-        return _text(page, drip_ms=html_delay)
-    if path in ("/admin/user", "/admin/user/"):
-        uid = (query.get("id") or query.get("user") or [""])[0]
-        if content.user_for(uid, world):
-            return _redirect(handler, 302, f"/admin/users/{uid}")
-        return _redirect(handler, 302, "/admin/users/")
-    if path == "/admin/users" or path == "/admin/users/":
-        raw = (query.get("page") or ["1"])[0]
-        try:
-            page_no = int(raw)
-        except ValueError:
-            page_no = 1
-        q = (query.get("q") or query.get("search") or [""])[0]
-        if not q and (query.get("id") or query.get("user")):
-            uid = (query.get("id") or query.get("user"))[0]
-            if content.user_for(uid, world):
-                return _text(content.render_user_page(uid, world), drip_ms=html_delay)
-        return _text(
-            content.render_user_directory(world, page_no, q), drip_ms=html_delay
-        )
-    if path.startswith("/admin/users/"):
-        rest = path[len("/admin/users/") :]
-        parts = rest.rstrip("/").split("/")
-        uid = parts[0]
-        if not content.user_for(uid, world):
-            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-        if len(parts) == 1 and parts[0]:
-            return _text(content.render_user_page(uid, world), drip_ms=html_delay)
-        if len(parts) == 2 and parts[1] == "activity":
-            return _text(content.render_user_activity(uid, world), drip_ms=html_delay)
-        return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-    if path == "/admin/audit":
-        filt = (query.get("filter") or query.get("q") or [""])[0]
-        if "'" in filt or '"' in filt:
-            # fake-vuln SQLi bait: looks like an unsanitised debug trace, no bypass
-            return _text(
-                content.render_sql_error(filt), route="html", drip_ms=html_delay
-            )
-        return _text(content.render_audit(world, filt), drip_ms=html_delay)
-    if path == "/admin/tools/export-bridge":
-        return _text(content.render_export_bridge(world), drip_ms=html_delay)
-    if path == "/admin/backup-keys/":
-        return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-    if path == "/admin/settings/api-keys" and handler.command == "POST":
-        key = "ospk_" + secrets.token_hex(12)
-        if getattr(handler, "recorder", None) is not None:
-            handler.recorder.record_event(
-                "api_key_issued", peer=handler.client_address[0]
-            )
-        page = content.render_settings(
-            "/api-keys", world, csrf=world["csrf"], issued=key
-        )
-        assert page is not None  # The API key page is a built-in settings route.
-        return _text(page, drip_ms=html_delay)
-    if path == "/admin/settings" or path.startswith("/admin/settings/"):
-        sub = path[len("/admin/settings") :]
-        sub_norm = sub.rstrip("/") if sub else ""
-        page = content.render_settings(sub_norm, world, csrf=world["csrf"])
-        if page is None:
-            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-        return _text(page, drip_ms=html_delay)
-    return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-
-
-def _backup_response(handler, name: str, size: int, cfg: dict) -> Response:
-    """Stream a valid tar backup in big slow chunks, honoring single Range."""
-    headers = [
-        ("Last-Modified", nginx.http_date(nginx.path_mtime("/backups/" + name))),
-        ("Accept-Ranges", "bytes"),
-    ]
-    rng = handler.headers.get("Range", "")
-    if rng.startswith("bytes=") and "," not in rng:
-        a, _, b = rng[6:].partition("-")
-        try:
-            start = int(a) if a else max(0, size - int(b))
-            end = min(int(b) if (a and b) else size - 1, size - 1)
-            if 0 <= start <= end < size:
-                gen = content.backup_slice(name, size, start, end, cfg)
-                return Response(
-                    206,
-                    "application/x-tar",
-                    gen,
-                    end - start + 1,
-                    headers + [("Content-Range", f"bytes {start}-{end}/{size}")],
-                    "backup",
-                    cfg["backup_chunk_ms"],
-                    BACKUP_CHUNK,
-                )
-        except ValueError:
-            pass
-    gen = content.backup_stream(name, size, cfg)
-    return Response(
-        200,
-        "application/x-tar",
-        gen,
-        size,
-        headers,
-        "backup",
-        cfg["backup_chunk_ms"],
-        BACKUP_CHUNK,
-    )
-
-
-# ---------------------------------------------------------------------------
-# HTTP server
+    return _api_resource(resource, parts, query, world)
 
 
 def _pause(handler, seconds):
@@ -1248,12 +792,16 @@ class TarpitHandler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
 
-    def _respond(self, resp: Response) -> tuple[int, bool]:
-        """Return body bytes accepted by the socket and whether the reply finished."""
+    def _drip_delay(self, resp):
         drip = resp.drip_ms
         if drip is None:
             assert self.cfg is not None
             drip = self.cfg["drip_ms"] if resp.paced else 0
+        return drip
+
+    def _respond(self, resp: Response) -> tuple[int, bool]:
+        """Return body bytes accepted by the socket and whether the reply finished."""
+        drip = self._drip_delay(resp)
         sent = 0
         try:
             self._send_headers(resp)
@@ -1277,12 +825,8 @@ class TarpitHandler(BaseHTTPRequestHandler):
             self.close_connection = True
         return sent, sent == resp.length
 
-    def _serve(self) -> None:
+    def _route_response(self) -> Response:
         assert self.cfg is not None and self.sessions is not None
-        self.trace = None
-        self.started_ms = time.time_ns() // 1000000
-        started = time.monotonic()
-        path = self.path.split("?", 1)[0][:2048]
         try:
             if self.recorder is not None and self.recorder.failed:
                 raise OSError("recording unavailable")
@@ -1296,6 +840,15 @@ class TarpitHandler(BaseHTTPRequestHandler):
             resp = _bytes(
                 nginx.error_page(500, "Internal Server Error"), "text/html", 500
             )
+        return resp
+
+    def _serve(self) -> None:
+        assert self.cfg is not None
+        self.trace = None
+        self.started_ms = time.time_ns() // 1000000
+        started = time.monotonic()
+        path = self.path.split("?", 1)[0][:2048]
+        resp = self._route_response()
         if resp.paced or resp.code in (301, 302):
             try:
                 _pause(self, self.cfg["request_delay_ms"] / 1000)

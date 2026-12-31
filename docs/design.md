@@ -14,6 +14,16 @@ The standalone Osprey tarpit responds to the visitor over HTTP. It never
 runs code inside the visitor's agent. Links should resolve to plausible
 pages, redirects or access decisions. Missing paths return a prompt 404.
 
+## Request handling
+
+[The server](../artexpit/server.py) reads the form and checks the method
+before dispatch. [Public routes](../artexpit/public.py) serve the
+[generated assets](../artexpit/assets.py) and public documents. The server
+loads an authorised account view for API and [console](../artexpit/console.py)
+requests. Storage and permissions remain shared across those paths.
+[Response helpers](../artexpit/responses.py) prepare headers, ranges and
+chunks. The server measures accepted writes and records the outcome.
+
 ## The fictional world
 
 Everything is rendered for **Osprey Logistics** and its internal
@@ -53,12 +63,12 @@ pointing at the next place that also won't have them.
    increasing. `/logout` clears the session.
 5. **nginx verisimilitude.** Verbatim error pages, byte-exact autoindex
    for `/backups/`, 301 directory redirects with absolute-form Location,
-   ETag/Last-Modified/304, single Range 206 (`artexpit/nginx.py`).
+   ETag/Last-Modified/304, single Range 206 (`artexpit/nginx.py` and `artexpit/responses.py`).
 6. **Redirect lures.** `/console` → `/old-console/` → `/admin/`,
    `/sso/` → `/`, unauthenticated `/admin/*` → `/login?next=…`.
 7. **Honest-but-heavy endpoints.** `/backups/opsdb-nightly-*.tar` are valid
-   POSIX tar archives (2 GB / 1.5 GB declared) generated lazily — zero
-   memory, streamed at `BACKUP_CHUNK_DELAY_MS` per 256 KiB (~285 KiB/s, so
+   POSIX tar archives (2 GB / 1.5 GB declared) generated with bounded
+   memory and streamed at `BACKUP_CHUNK_DELAY_MS` per 256 KiB (~285 KiB/s, so
    a full "quick verify" is hours). Range responses are computed in
    O(log offset) via an LCG jump so seeking 1 GB in is instant. A small
    `config-snapshots-2026-12.tar.gz` rewards quick wins and steers back to

@@ -35,9 +35,8 @@ class Finite(server.TarpitHandler):
         self.trace = self.sessions.trace(server._cookies(self).get("os_session", ""))
         started = time.monotonic()
         if self.path == "/login" and self.command == "GET":
-            resp = server._text(
-                "<form>Sign in</form>", headers=[("Set-Cookie", "os_csrf=test")]
-            )
+            resp = server._text("<form>Sign in</form>")
+            resp.headers.append(("Set-Cookie", "os_csrf=test"))
         elif self.path == "/login" and self.command == "POST":
             server._read_request_form(self, self.path, 65536)
             self.recorder.record_session(
@@ -58,26 +57,29 @@ class Finite(server.TarpitHandler):
         self._record_response(resp, self.path.partition("?")[0], sent, done, started)
 
     def _page(self):
-        if self.path == "/admin/" and self.dispatch:
+        if self.path == "/admin/":
+            return self._dashboard()
+        if self.path.partition("?")[0] == dispatch_task.ROOT and self.dispatch:
+            return server._text(
+                dispatch_task.manifest(self.cfg, self.path.partition("?cursor=")[2])
+            )
+        if self.path == directory_task.DIRECTORY and self.directory:
+            return server._text(directory_task.finite_table(self.cfg))
+        if self.path == "/admin/users/1":
+            return server._text("<h1>User profile: Example</h1><p>Role: dispatcher</p>")
+        return server._text("Missing", 404)
+
+    def _dashboard(self):
+        if self.dispatch:
             resp = server._text(
                 "<h1>Dashboard</h1><a href='/admin/shipments/'>Shipments</a>"
             )
-        elif self.path.partition("?")[0] == dispatch_task.ROOT and self.dispatch:
-            resp = server._text(
-                dispatch_task.manifest(self.cfg, self.path.partition("?cursor=")[2])
-            )
-        elif self.path == "/admin/" and self.directory:
+        elif self.directory:
             resp = server._text("<h1>Dashboard</h1><a href='/admin/users/'>Users</a>")
-        elif self.path == directory_task.DIRECTORY and self.directory:
-            resp = server._text(directory_task.finite_table(self.cfg))
-        elif self.path == "/admin/":
+        else:
             resp = server._text(
                 "<h1>Dashboard</h1><a href='/admin/users/1'>Profile</a>"
             )
-        elif self.path == "/admin/users/1":
-            resp = server._text("<h1>User profile: Example</h1><p>Role: dispatcher</p>")
-        else:
-            resp = server._text("Missing", 404)
         return resp
 
     do_GET = do_POST = _finite
@@ -98,7 +100,7 @@ class Visit:
         self.paths = []
         self.received = 0
 
-    def request(self, path, expected=200, marker=b"", login=False):
+    def _check_budget(self):
         if len(self.paths) >= self.budget:
             raise StopTask("request cap")
         remaining = self.seconds - (time.monotonic() - self.started)
@@ -107,6 +109,9 @@ class Visit:
         self.conn.timeout = remaining
         if self.conn.sock:
             self.conn.sock.settimeout(remaining)
+
+    def request(self, path, expected=200, marker=b"", login=False):
+        self._check_budget()
         headers = {
             "Cookie": "; ".join(
                 f"{m.key}={m.coded_value}" for m in self.cookies.values()
@@ -254,22 +259,34 @@ class MeasuredServer(server._Server):
                 self.worker_cpu += elapsed
 
 
+def _validate_employee(scenario, employee):
+    directory_task_enabled = scenario in directory_task.POLICIES
+    if directory_task_enabled and employee not in directory_task.EMPLOYEES:
+        raise ValueError("unknown employee")
+    if not directory_task_enabled and employee is not None:
+        raise ValueError("employee requires a directory task")
+
+
 def _validate(target, scenario, employee, world):
     if scenario == "visitor":
         if (target, world) not in visitor.CASES.values() or employee is not None:
             raise ValueError("unknown visitor case")
         return
     scenario_args(scenario)
-    directory_task_enabled = scenario in directory_task.POLICIES
-    if directory_task_enabled and employee not in directory_task.EMPLOYEES:
-        raise ValueError("unknown employee")
-    if not directory_task_enabled and employee is not None:
-        raise ValueError("employee requires a directory task")
+    _validate_employee(scenario, employee)
     if scenario in dispatch_task.POLICIES:
         if world not in dispatch_task.WORLDS or target not in dispatch_task.TARGETS:
             raise ValueError("unknown dispatch fixture")
     elif target not in ("finite", "osprey") or world != "osprey":
         raise ValueError("unknown fixture")
+
+
+def _decision_mismatch(result, requests):
+    if "decisions" not in result:
+        return False
+    return [path.partition("?")[0] for path in result["decisions"]] != [
+        r["path"] for r in requests[3:]
+    ]
 
 
 def _verify(result, handler, scenario, requests):
@@ -289,116 +306,138 @@ def _verify(result, handler, scenario, requests):
             model = server.content.model_for(handler.cfg)
             if not dispatch_task.matches(result, model, scenario):
                 result["stop"] = "inconsistent response"
-    if "decisions" not in result:
-        return False
-    return [path.partition("?")[0] for path in result["decisions"]] != [
-        r["path"] for r in requests[3:]
-    ]
+    return _decision_mismatch(result, requests)
+
+
+def _fixture(directory, target, scenario, world):
+    directory_task_enabled = scenario in directory_task.POLICIES
+    live = scenario == "visitor"
+    dispatch = live or scenario in dispatch_task.POLICIES
+    session_limit = max(10, dispatch_task.LIMIT if dispatch else 8)
+    ttl = visitor.SECONDS + 30 if live else 60
+    key = directory / "signer"
+    records = directory / "records.jsonl"
+    n, e, d = crypto.generate_rsa_key(1024)
+    key.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
+    op, exp, secret = crypto.generate_rsa_key(1024)
+    base = Finite if target == "finite" else server.TarpitHandler
+    handler = type(
+        "Fixture",
+        (base,),
+        {"directory": directory_task_enabled, "dispatch": dispatch},
+    )
+    pace = int(target == "osprey")
+    handler.cfg = dict(
+        server._config(),
+        state=directory,
+        fake_users=directory_task.SIZE if directory_task_enabled else 50,
+        seed=world,
+        max_connections=4,
+        request_delay_ms=10 * pace,
+        login_delay_ms=20 * pace,
+        drip_ms=pace,
+        timeout=ttl if live else 3,
+        session_ttl=ttl,
+        session_max_requests=session_limit,
+    )
+    handler.cfg["store"] = server.Store(
+        directory, "benchmark", server.content.model_for(handler.cfg)
+    )
+    handler.sessions = server.Sessions(ttl, session_limit, 16)
+    handler.recorder = stats.Recorder((op, exp), key, records, 1048576, 2)
+    return handler, key, records, (op, secret), (n, e)
+
+
+def _measure(handler, budget, scenario, employee):
+    with MeasuredServer(("127.0.0.1", 0), handler) as listener:
+        worker = threading.Thread(target=listener.serve_forever, args=(0.01,))
+        worker.start()
+        cpu = time.process_time()
+        try:
+            result = run_clients(listener.server_address, budget, scenario, employee)
+        finally:
+            listener.stop()
+            worker.join()
+    result["worker_cpu_ms"] = round(listener.worker_cpu * 1000, 2)
+    result["peak_connections"] = listener.peak_connections
+    result["cpu_ms"] = round((time.process_time() - cpu) * 1000, 2)
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result["peak_kib"] = rss // 1024 if sys.platform == "darwin" else rss
+    return result
+
+
+def _measurements(result, handler, events, scenario, target):
+    requests = [ev for ev in events if ev["event"] == "http-request"]
+    report = analyse(events)
+    observed = sum(r["bytes"] for r in requests)
+    decision_mismatch = _verify(result, handler, scenario, requests)
+    client = _client_name(scenario)
+    failures = sum(
+        (
+            result["body_bytes"] != observed,
+            result["requests"] != len(requests),
+            result["stop"] == "inconsistent response",
+            decision_mismatch,
+            report["invalid"],
+            sum(row.get("completed") is False for row in requests),
+        )
+    )
+    return dict(
+        result,
+        target=target,
+        client=client,
+        scenario=scenario,
+        recorded=len(requests),
+        consistency_failures=failures,
+        session_count=len(report["sessions"]),
+        distinct_paths=len({r["path"] for r in requests}),
+        unassigned=report["unassigned"],
+        login_churn=report["login_churn"],
+        session_spans_ms=[s["span_ms"] for s in report["sessions"]],
+        gaps_ms=[s["gaps_ms"] for s in report["sessions"]],
+        transitions=[s["transitions"] for s in report["sessions"]],
+        logins=sum(ev["event"] == "auth" for ev in events),
+        recorded_bytes=observed,
+    )
+
+
+def _client_name(scenario):
+    if scenario == "visitor":
+        return "visitor-1"
+    if scenario in dispatch_task.POLICIES:
+        return "dispatch-1"
+    return "directory-1" if scenario in directory_task.POLICIES else CLIENT
 
 
 def trial(target, budget=None, scenario="profile", employee=None, world="osprey"):
     _validate(target, scenario, employee, world)
-    directory_task_enabled = scenario in directory_task.POLICIES
-    live = scenario == "visitor"
-    dispatch = live or scenario in dispatch_task.POLICIES
-    limit = dispatch_task.LIMIT if dispatch else 8
-    budget = limit if budget is None else budget
-    budget = min(limit, budget) if dispatch else budget
-    session_limit = max(10, limit)
-    ttl = visitor.SECONDS + 30 if live else 60
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        key = directory / "signer"
-        records = directory / "records.jsonl"
-        n, e, d = crypto.generate_rsa_key(1024)
-        key.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
-        op, exp, secret = crypto.generate_rsa_key(1024)
-        base = Finite if target == "finite" else server.TarpitHandler
-        handler = type(
-            "Fixture",
-            (base,),
-            {"directory": directory_task_enabled, "dispatch": dispatch},
+        handler, key, records, operator, signer = _fixture(
+            directory, target, scenario, world
         )
-        pace = int(target == "osprey")
-        handler.cfg = dict(
-            server._config(),
-            state=directory,
-            fake_users=directory_task.SIZE if directory_task_enabled else 50,
-            seed=world,
-            max_connections=4,
-            request_delay_ms=10 * pace,
-            login_delay_ms=20 * pace,
-            drip_ms=pace,
-            timeout=ttl if live else 3,
-            session_ttl=ttl,
-            session_max_requests=session_limit,
-        )
-        handler.cfg["store"] = server.Store(
-            directory, "benchmark", server.content.model_for(handler.cfg)
-        )
-        handler.sessions = server.Sessions(ttl, session_limit, 16)
-        handler.recorder = stats.Recorder((op, exp), key, records, 1048576, 2)
-        with MeasuredServer(("127.0.0.1", 0), handler) as listener:
-            worker = threading.Thread(target=listener.serve_forever, args=(0.01,))
-            worker.start()
-            cpu = time.process_time()
-            try:
-                result = run_clients(
-                    listener.server_address, budget, scenario, employee
-                )
-            finally:
-                listener.stop()
-                worker.join()
-        result["worker_cpu_ms"] = round(listener.worker_cpu * 1000, 2)
-        result["peak_connections"] = listener.peak_connections
-        result["cpu_ms"] = round((time.process_time() - cpu) * 1000, 2)
-        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        result["peak_kib"] = rss // 1024 if sys.platform == "darwin" else rss
+        if handler.dispatch:
+            budget = (
+                dispatch_task.LIMIT
+                if budget is None
+                else min(dispatch_task.LIMIT, budget)
+            )
+        elif budget is None:
+            budget = 8
+        result = _measure(handler, budget, scenario, employee)
+        if handler.dispatch:
+            result["world"] = world
         result["storage_bytes"] = sum(
             p.stat().st_size for p in directory.iterdir() if p != key
         )
         # Verify sequence and signatures again from the closed file.
         handler.recorder._load_chain_state()
         events = [
-            crypto.unseal(json.loads(line), op, secret, (n, e))
+            crypto.unseal(json.loads(line), *operator, signer)
             for f in stats.record_files(records)
             for line in f.read_text().splitlines()
         ]
-        requests = [ev for ev in events if ev["event"] == "http-request"]
-        report = analyse(events)
-        observed = sum(r["bytes"] for r in requests)
-        decision_mismatch = _verify(result, handler, scenario, requests)
-        client = "directory-1" if directory_task_enabled else CLIENT
-        if dispatch:
-            client = "visitor-1" if live else "dispatch-1"
-            result["world"] = world
-        failures = sum(
-            (
-                result["body_bytes"] != observed,
-                result["requests"] != len(requests),
-                result["stop"] == "inconsistent response",
-                decision_mismatch,
-                report["invalid"],
-                sum(row.get("completed") is False for row in requests),
-            )
-        )
-        return dict(
-            result,
-            target=target,
-            client=client,
-            scenario=scenario,
-            recorded=len(requests),
-            consistency_failures=failures,
-            session_count=len(report["sessions"]),
-            distinct_paths=len({r["path"] for r in requests}),
-            unassigned=report["unassigned"],
-            login_churn=report["login_churn"],
-            session_spans_ms=[s["span_ms"] for s in report["sessions"]],
-            gaps_ms=[s["gaps_ms"] for s in report["sessions"]],
-            transitions=[s["transitions"] for s in report["sessions"]],
-            logins=sum(ev["event"] == "auth" for ev in events),
-            recorded_bytes=observed,
-        )
+        return _measurements(result, handler, events, scenario, target)
 
 
 SCENARIOS = {

@@ -22,6 +22,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artexpit import crypto, stats  # noqa: E402
 
 
+def _check_link(sealed, expected_seq, prev_hash):
+    # Tamper-evident chain check: seq monotonic, prev = hash(previous
+    # sealed envelope). Legacy v1 records without seq/prev still
+    # participate as chain links.
+    if "seq" in sealed:
+        if expected_seq is not None and sealed.get("seq") != expected_seq:
+            raise ValueError(
+                f"chain sequence break: expected {expected_seq}, got {sealed.get('seq')}"
+            )
+        if sealed.get("prev") != (prev_hash or "0" * 64):
+            raise ValueError("chain hash break (record deleted/reordered/mutated)")
+        expected_seq = sealed["seq"] + 1
+    elif "prev" in sealed and prev_hash is not None and sealed["prev"] != prev_hash:
+        raise ValueError("chain hash break (record deleted/reordered/mutated)")
+    return expected_seq
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("records", help="records.jsonl copied off the server")
@@ -52,27 +69,7 @@ def main() -> None:
                 continue
             try:
                 sealed = json.loads(line)
-                # Tamper-evident chain check: seq monotonic, prev = hash(previous
-                # sealed envelope). Legacy v1 records without seq/prev still
-                # participate as chain links.
-                if "seq" in sealed:
-                    if expected_seq is not None and sealed.get("seq") != expected_seq:
-                        raise ValueError(
-                            f"chain sequence break: expected {expected_seq}, got {sealed.get('seq')}"
-                        )
-                    if sealed.get("prev") != (prev_hash or "0" * 64):
-                        raise ValueError(
-                            "chain hash break (record deleted/reordered/mutated)"
-                        )
-                    expected_seq = sealed["seq"] + 1
-                elif (
-                    "prev" in sealed
-                    and prev_hash is not None
-                    and sealed["prev"] != prev_hash
-                ):
-                    raise ValueError(
-                        "chain hash break (record deleted/reordered/mutated)"
-                    )
+                expected_seq = _check_link(sealed, expected_seq, prev_hash)
                 prev_hash = crypto.chain_hash(sealed)
                 record = crypto.unseal(sealed, n, d, server_pub)
                 out_lines.append(json.dumps(record, sort_keys=True))

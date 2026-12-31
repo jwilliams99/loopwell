@@ -14,6 +14,22 @@ FOLDER = Path(__file__).resolve().parents[1] / "docs/evaluation"
 
 
 class VisitorResults(unittest.TestCase):
+    def _check_medians(self, rows, report):
+        for field, label in (
+            ("elapsed_ms", "Wall time (ms)"),
+            ("http_ms", "HTTP time (ms)"),
+            ("requests", "Requests"),
+        ):
+            finite, linked = [
+                median(r[field] for r in rows if r["target"] == target)
+                for target in ("finite", "osprey")
+            ]
+            fmt = "d" if field == "requests" else ".2f"
+            self.assertIn(
+                f"| {label} | {finite:{fmt}} | {linked:{fmt}} | {linked/finite:.2f}× |",
+                report,
+            )
+
     def test_published_pilot(self):
         rows = [
             json.loads(line)
@@ -32,20 +48,7 @@ class VisitorResults(unittest.TestCase):
             )
             pair = [r for r in rows if r["world"] == world]
             self.assertCountEqual([r["target"] for r in pair], ["finite", "osprey"])
-        for field, label in (
-            ("elapsed_ms", "Wall time (ms)"),
-            ("http_ms", "HTTP time (ms)"),
-            ("requests", "Requests"),
-        ):
-            finite, linked = [
-                median(r[field] for r in rows if r["target"] == target)
-                for target in ("finite", "osprey")
-            ]
-            fmt = "d" if field == "requests" else ".2f"
-            self.assertIn(
-                f"| {label} | {finite:{fmt}} | {linked:{fmt}} | {linked/finite:.2f}× |",
-                report,
-            )
+        self._check_medians(rows, report)
 
     def check_trial(self, row, report):
         self.assertEqual(visitor.CASES[row["case"]], (row["target"], row["world"]))

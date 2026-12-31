@@ -178,6 +178,20 @@ them separately. A measured shortfall is a valid benchmark result.
 All measured resource budgets passed. Revise the evaluation before
 expansion. No autonomous performance conclusion follows from a fixed task.
 
+### Standalone follow-up
+
+The owner approved proceeding on 31 December 2026. Keep repository settings
+unchanged. Continue independent model reviews and verify each PR before merge.
+Reuse the pinned container scan and the loopback benchmark. Never connect
+the synthetic client to a supplied URL. Compare like-for-like coverage,
+keep existing state recoverable and use only throwaway data for testing.
+
+| Unit | Status | Scope and acceptance criteria | Required validation |
+|---|---|---|---|
+| OPS-1 | 🔎 Under Review · [PR #17](https://github.com/jwilliams99/loopwell/pull/17) | Reduce the container package footprint and runtime privileges. Preserve the existing state and key boundary. | Compare high and critical findings. Test a fresh volume, restart, SQLite, sealed records and refusal to write outside state. |
+| EVAL-3 | 🟪 Approved, awaiting start | Let a local synthetic visitor choose when it has enough information to answer a business question. | Match controls and budgets, verify the answer, record decisions, reject foreign links and stop safely on caps or missing evidence. |
+| EVAL-4 | 🟪 Approved, awaiting start | Repeat both controls, publish measurements and decide whether expansion is warranted. | Check medians, resource costs, stop reasons and consistency against raw observations. |
+
 ### Templates
 
 **Phase 6 · 🔵 Not Started**
@@ -203,5 +217,10 @@ the standalone simulator has been evaluated and independently reviewed.
 | EDGE-1 | ⏸️ On Hold | Evaluate session-scoped detection in observation mode with a simulated upstream. Record proposed decisions and false positives. Leave all real sessions untouched. | Replay ordinary, mixed and shared-IP traffic. Report sample size, false positives, missed detections and time to decision. Require zero false lockouts in the ordinary replay and demonstrate safe disablement before considering a separate integration proposal. |
 
 ## Deviations
+
+2026-12-31 · Codex · Follow-up under jwilliams99’s approval. The fixed
+profile path cannot measure a request-count change. Add a bounded decision
+task and report it separately. Review the image findings before considering
+distribution. No expansion of the simulated network boundary.
 
 2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.

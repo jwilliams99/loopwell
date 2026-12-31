@@ -68,6 +68,14 @@ jobs:
           tar xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP" trivy
           docker build -t loopwell:ci .
           "$RUNNER_TEMP/trivy" image --format cyclonedx loopwell:ci
+      - name: Exercise unprivileged storage and restart
+        run: |
+          volume=$(docker volume create)
+          trap 'docker volume rm "$volume" >/dev/null' EXIT
+          for pass in first restart; do
+            docker run --rm -i --network none --read-only --cap-drop=ALL \
+              --security-opt=no-new-privileges -v "$volume:/state" loopwell:ci \
+              python3 -B - "$pass" < .github/container_check.py
+          done
       - name: Check high and critical image findings
-        continue-on-error: true
         run: '"$RUNNER_TEMP/trivy" image --severity HIGH,CRITICAL --exit-code 1 loopwell:ci'

@@ -1,5 +1,9 @@
-FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+# Pinned minimal Python runtime. Keep the app root-owned and the state volume writable.
+FROM cgr.dev/chainguard/python@sha256:07604424bf6426df2ad2f71f054ffa896a2a3a5a030a90cbcb6e79d1ae787b86
+USER 65532:65532
+WORKDIR /state
 
+USER 0:0
 WORKDIR /app
 COPY artexpit ./artexpit
 COPY tools ./tools
@@ -11,7 +15,9 @@ ENV ARTEXPIT_HOST=0.0.0.0 \
     OPERATOR_PUBKEY=/keys/operator-pub.pem \
     ARTEXPIT_STATE=/state
 
+USER 65532:65532
 VOLUME ["/state"]
 EXPOSE 18010
 
-CMD ["python3", "-u", "-m", "artexpit.server"]
+ENTRYPOINT []
+CMD ["python3", "-B", "-u", "-m", "artexpit.server"]

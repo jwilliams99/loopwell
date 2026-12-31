@@ -68,6 +68,11 @@ on Osprey limit the request ratio to 1.50×. This measures the cost of
 pagination and search. It cannot establish 10× engagement or predict
 an autonomous visitor's behaviour.
 
+## Independent visitor
+
+For the read-only interactive pilot, use the [visitor protocol](visitor-protocol.md).
+It specifies the common task, trial pairs, time limits and scoring.
+
 ## Dispatch review protocol
 
 See the [measured dispatch results](dispatch.md) for the matched runs.

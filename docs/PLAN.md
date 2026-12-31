@@ -34,7 +34,10 @@ environment and accessing production accounts are outside its scope.
 baseline with the same task, agent version and budget. Report elapsed time
 and request count separately. The target is at least 10× on both measures.
 Report runs that reach a budget limit separately, with the reason they
-stopped. The fixed profile task measures a scripted visit. Autonomous slowdown remains unmeasured.
+stopped. The fixed profile task measures a scripted visit. The
+[independent visitor pilot](ai-planning/stateful_osprey.md#independent-visitor-pilot)
+tests a read-only business goal on unseen synthetic queues. It does not
+measure autonomous security testing.
 
 | Question | Evidence required |
 |---|---|

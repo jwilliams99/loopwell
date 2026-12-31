@@ -107,17 +107,27 @@ class Page(HTMLParser):
         return page, page.records[key]
 
 
+def valid_settlement(ship, order, invoice, payment):
+    return (
+        ship["state"] == order["state"] == "staged"
+        and ship["order_id"] == invoice["order_id"] == order["id"]
+        and order["shipment_id"] == ship["id"]
+        and order["invoice_id"] == payment["invoice_id"] == invoice["id"]
+        and invoice["payment_id"] == payment["id"]
+        and invoice["state"] == "paid"
+        and payment["state"] == "settled"
+        and all(
+            row["currency"] == "USD" and row["amount_cents"] == order["amount_cents"]
+            for row in (order, invoice, payment)
+        )
+    )
+
+
 def settlement(get, page, ship):
     page, order = page.resolve(get, "orders", ship["order_id"])
-    require(order["shipment_id"] == ship["id"] and order["state"] == "staged")
     page, invoice = page.resolve(get, "invoices", order["invoice_id"])
-    require(invoice["order_id"] == order["id"] and invoice["state"] == "paid")
     _, payment = page.resolve(get, "payments", invoice["payment_id"])
-    require(payment["invoice_id"] == invoice["id"] and payment["state"] == "settled")
-    for row in (order, invoice, payment):
-        require(
-            row["currency"] == "USD" and row["amount_cents"] == order["amount_cents"]
-        )
+    require(valid_settlement(ship, order, invoice, payment))
     return [
         ship["dest"],
         ship["id"],

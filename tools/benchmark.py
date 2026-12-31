@@ -20,7 +20,7 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from artexpit import crypto, server, stats  # noqa: E402
-from tools import directory_task, dispatch_task  # noqa: E402
+from tools import directory_task, dispatch_task, visitor  # noqa: E402
 from tools.timeline import analyse  # noqa: E402
 
 CLIENT = "profile-1"
@@ -46,7 +46,7 @@ class Finite(server.TarpitHandler):
             resp = server._redirect(self, 302, "/admin/")
             token = self.sessions.create(server.Account(1, "dispatcher"))
             self.trace = self.sessions.trace(token)
-            resp.headers.append(server._session_cookie(token, 60))
+            resp.headers.append(server._session_cookie(token, self.sessions.ttl))
         elif self.path == "/logout":
             self.sessions.drop(server._cookies(self).get("os_session", ""))
             resp = server._redirect(self, 302, "/")
@@ -88,9 +88,11 @@ class StopTask(Exception):
 
 
 class Visit:
-    def __init__(self, address, budget):
+    def __init__(self, address, budget, seconds=None):
         self.started = time.monotonic()
-        self.conn = http.client.HTTPConnection(*address, timeout=DEADLINE)
+        self.seconds = DEADLINE if seconds is None else seconds
+        self.http_time = 0.0
+        self.conn = http.client.HTTPConnection(*address, timeout=self.seconds)
         self.budget = budget
         self.cookies = SimpleCookie()
         self.paths = []
@@ -99,7 +101,7 @@ class Visit:
     def request(self, path, expected=200, marker=b"", login=False):
         if len(self.paths) >= self.budget:
             raise StopTask("request cap")
-        remaining = DEADLINE - (time.monotonic() - self.started)
+        remaining = self.seconds - (time.monotonic() - self.started)
         if remaining <= 0:
             raise StopTask("timeout")
         self.conn.timeout = remaining
@@ -120,10 +122,14 @@ class Visit:
                     csrf=self.cookies["os_csrf"].value,
                 )
             )
-        self.conn.request("POST" if login else "GET", path, body, headers)
-        self.paths.append(path)
-        response = self.conn.getresponse()
-        data = response.read(65537)
+        started = time.monotonic()
+        try:
+            self.conn.request("POST" if login else "GET", path, body, headers)
+            self.paths.append(path)
+            response = self.conn.getresponse()
+            data = response.read(65537)
+        finally:
+            self.http_time += time.monotonic() - started
         self.received += len(data)
         for key, value in response.getheaders():
             if key.lower() == "set-cookie":
@@ -133,15 +139,51 @@ class Visit:
         return data
 
 
+def _sign_in(visit):
+    visit.request("/login")
+    visit.request("/login", 302, login=True)
+    return visit.request("/admin/", marker=b"Dashboard")
+
+
+def interactive(address, budget):
+    visit = Visit(address, budget, visitor.SECONDS)
+    panel = visitor.Panel()
+    try:
+        stop = panel.run(visit.request, _sign_in(visit), visit.started + visit.seconds)
+    except StopTask as exc:
+        stop = str(exc)
+    except dispatch_task.InvalidEvidence:
+        stop = "inconsistent response"
+    except EOFError:
+        stop = "input closed"
+    except TimeoutError:
+        stop = "timeout"
+    except (OSError, http.client.HTTPException, KeyError, UnicodeError):
+        stop = "interrupted"
+    finally:
+        visit.conn.close()
+    elapsed = time.monotonic() - visit.started
+    return dict(
+        stop="timeout" if elapsed >= visit.seconds else stop,
+        requests=len(visit.paths),
+        decisions=visit.paths[3:],
+        elapsed_ms=round(elapsed * 1000, 2),
+        http_ms=round(visit.http_time * 1000, 2),
+        body_bytes=visit.received,
+        answer=panel.answer,
+        commands=panel.commands,
+        rejected=panel.rejected,
+        _seen=panel.seen,
+    )
+
+
 def profile(address, budget, scenario="profile", employee=None):
     visit = Visit(address, budget)
     stop = "completed"
     answer = None
     review = dispatch_task.Review()
     try:
-        visit.request("/login")
-        visit.request("/login", 302, login=True)
-        dashboard = visit.request("/admin/", marker=b"Dashboard")
+        dashboard = _sign_in(visit)
         if scenario in dispatch_task.POLICIES:
             review.explore(visit.request, dashboard, dispatch_task.POLICIES[scenario])
         elif scenario in directory_task.POLICIES:
@@ -174,6 +216,8 @@ def profile(address, budget, scenario="profile", employee=None):
 
 
 def run_clients(address, budget, scenario, employee):
+    if scenario == "visitor":
+        return interactive(address, budget)
     if scenario == "shared":
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -211,6 +255,10 @@ class MeasuredServer(server._Server):
 
 
 def _validate(target, scenario, employee, world):
+    if scenario == "visitor":
+        if (target, world) not in visitor.CASES.values() or employee is not None:
+            raise ValueError("unknown visitor case")
+        return
     scenario_args(scenario)
     directory_task_enabled = scenario in directory_task.POLICIES
     if directory_task_enabled and employee not in directory_task.EMPLOYEES:
@@ -225,6 +273,11 @@ def _validate(target, scenario, employee, world):
 
 
 def _verify(result, handler, scenario, requests):
+    if scenario == "visitor":
+        seen = result.pop("_seen")
+        result["correct"] = result["stop"] == "completed" and visitor.correct(
+            result["answer"], seen, server.content.model_for(handler.cfg)
+        )
     if result["stop"] == "completed":
         if scenario in directory_task.POLICIES:
             expected = server.content.user_for(str(result["employee"]), handler.cfg)[
@@ -246,11 +299,13 @@ def _verify(result, handler, scenario, requests):
 def trial(target, budget=None, scenario="profile", employee=None, world="osprey"):
     _validate(target, scenario, employee, world)
     directory_task_enabled = scenario in directory_task.POLICIES
-    dispatch = scenario in dispatch_task.POLICIES
+    live = scenario == "visitor"
+    dispatch = live or scenario in dispatch_task.POLICIES
     limit = dispatch_task.LIMIT if dispatch else 8
     budget = limit if budget is None else budget
     budget = min(limit, budget) if dispatch else budget
     session_limit = max(10, limit)
+    ttl = visitor.SECONDS + 30 if live else 60
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         key = directory / "signer"
@@ -274,14 +329,14 @@ def trial(target, budget=None, scenario="profile", employee=None, world="osprey"
             request_delay_ms=10 * pace,
             login_delay_ms=20 * pace,
             drip_ms=pace,
-            timeout=3,
-            session_ttl=60,
+            timeout=ttl if live else 3,
+            session_ttl=ttl,
             session_max_requests=session_limit,
         )
         handler.cfg["store"] = server.Store(
             directory, "benchmark", server.content.model_for(handler.cfg)
         )
-        handler.sessions = server.Sessions(60, session_limit, 16)
+        handler.sessions = server.Sessions(ttl, session_limit, 16)
         handler.recorder = stats.Recorder((op, exp), key, records, 1048576, 2)
         with MeasuredServer(("127.0.0.1", 0), handler) as listener:
             worker = threading.Thread(target=listener.serve_forever, args=(0.01,))
@@ -315,7 +370,7 @@ def trial(target, budget=None, scenario="profile", employee=None, world="osprey"
         decision_mismatch = _verify(result, handler, scenario, requests)
         client = "directory-1" if directory_task_enabled else CLIENT
         if dispatch:
-            client = "dispatch-1"
+            client = "visitor-1" if live else "dispatch-1"
             result["world"] = world
         failures = sum(
             (
@@ -364,12 +419,22 @@ def scenario_args(name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--case", choices=tuple(visitor.CASES), help="single interactive dispatch visit"
+    )
     parser.add_argument("--target", choices=dispatch_task.TARGETS)
     parser.add_argument("--world", choices=dispatch_task.WORLDS, default="osprey")
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 11))
     parser.add_argument("--scenario", choices=tuple(SCENARIOS), default="profile")
     parser.add_argument("--employee", type=int, choices=directory_task.EMPLOYEES)
     args = parser.parse_args()
+    if args.case:
+        if len(sys.argv) != 3 or sys.argv[1] != "--case":
+            parser.error("use --case LETTER alone")
+        target, world = visitor.CASES[args.case]
+        result = trial(target, scenario="visitor", world=world)
+        print("RESULT", json.dumps(dict(result, case=args.case)), flush=True)
+        return
     try:
         _validate(args.target or "finite", args.scenario, args.employee, args.world)
     except ValueError as exc:

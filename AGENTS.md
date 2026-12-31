@@ -2,11 +2,10 @@
 
 ## What this repo is
 
-**ArtexPit** is a tarpit for autonomous pentesting agents (ARTEX and similar).
-Its only goal is to **slow the attacker down**: maximize wall-clock time,
-HTTP requests, and agent reasoning spent on a target that never concludes,
-while looking like an ordinary, slightly messy internal web app so the agent
-never detects it as fake.
+**Loopwell** uses the ArtexPit Python package to simulate a fictional
+internal application on an isolated network. Prioritise a convincing,
+consistent experience and useful defensive intelligence for operators.
+Measure elapsed time and requests as secondary research outcomes.
 
 Siblings:
 - `../ARTEX` — the LLM-driven autonomous pentest platform (the adversary
@@ -21,7 +20,9 @@ Siblings:
 **Documentation:**
 - [`docs/PLAN.md`](docs/PLAN.md) — **the master plan**: mission, metrics,
   ARTEX/ArtexPot constraints, what is done, and the phased roadmap. Read it
-  before making changes and update checkboxes as phases land.
+  before making changes and update progress as phases land.
+- [v0.1 implementation plan](docs/ai-planning/loopwell_community_preview.md) — proposed
+  security, technical debt and packaging work for the community preview.
 - [`docs/design.md`](docs/design.md) — mechanisms (tarpit, auth, drip,
   backups, discovery surface) and the sealed-record stats pipeline.
 - [`README.md`](README.md) — quick overview and run instructions.

@@ -17,11 +17,13 @@ class DirectoryResults(unittest.TestCase):
         ]
         self.assertEqual(len(rows), 36)
         report = (FOLDER / "directory.md").read_text()
+        for first, second in zip(rows[::2], rows[1::2], strict=True):
+            self.assertEqual((first["target"], second["target"]), ("finite", "osprey"))
+            self.assertEqual(first["scenario"], second["scenario"])
+            self.assertEqual(first["employee"], second["employee"])
         for policy in ("lookup", "browse"):
             runs = [r for r in rows if r["scenario"] == policy]
-            self.assertEqual([r["target"] for r in runs], ["finite", "osprey"] * 9)
-            for control, visitor in zip(runs[::2], runs[1::2], strict=True):
-                self.assertEqual(control["employee"], visitor["employee"])
+            self.assertEqual(len(runs), 18)
             for row in runs:
                 self.check_observation(row)
             control, osprey = [

@@ -100,7 +100,7 @@ all its units have merged and their acceptance criteria have been verified.
 
 ### Foundations
 
-**Phase 1 · 🟡 In Progress**
+**Phase 1 · 🟢 Complete**
 
 Correct the measured baseline before adding state. Preserve the existing
 public paths, fast nginx-style 404s, range responses and loopback defaults.
@@ -113,17 +113,17 @@ public paths, fast nginx-style 404s, range responses and loopback defaults.
 | FND-3 | ✅ Complete · [PR #4](https://github.com/jwilliams99/loopwell/pull/4) | Reconcile JSON and HTML delays with configuration. Implement documented idle expiry alongside the request cap. Preserve fast static and missing routes. | Use a controlled clock for expiry, renewal, request cap and delay tests. Measure first byte and completion separately on loopback. |
 | FND-4 | ✅ Complete · [PR #5](https://github.com/jwilliams99/loopwell/pull/5) | Bound connections, request sizes, in-memory collections and disk use. Rotate sealed records with continuity and handle SIGTERM. Document limits and recovery. | Stress small configured limits. Check shutdown, restart, rotation, verification and container reachability using temporary state. |
 | FND-5 | ✅ Complete · [PR #6](https://github.com/jwilliams99/loopwell/pull/6) | Check the advertised record formats against published test vectors and independent implementations. Document compatibility and support for existing records. | Test encryption, signatures and key encoding with disposable fixtures. Require independent review and a versioned migration decision for any incompatibility before relying on new records. |
-| FND-6 | 🔎 Under Review · [PR #7](https://github.com/jwilliams99/loopwell/pull/7) | Capture the corrected v1 baseline before changing business behaviour. Define a finite control task, stop rules and server resource limits for the evaluation. | Record revision, seed or fixture, task, client version, resource limits, delays and stop rules. Repeat the same run and explain variation. |
+| FND-6 | ✅ Complete · [PR #7](https://github.com/jwilliams99/loopwell/pull/7) | Capture the corrected v1 baseline before changing business behaviour. Define a finite control task, stop rules and server resource limits for the evaluation. | Record revision, seed or fixture, task, client version, resource limits, delays and stop rules. Repeat the same run and explain variation. |
 
 ### World
 
-**Phase 2 · 🔵 Not Started**
+**Phase 2 · 🟡 In Progress**
 
 Start with a single Osprey organisation. No template framework in this phase.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| WRL-1 | 🟪 Approved, awaiting start | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
+| WRL-1 | 🔎 Under Review · [PR #8](https://github.com/jwilliams99/loopwell/pull/8) | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
 | WRL-2 | 🟪 Approved, awaiting start | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
 
 ### Accounts

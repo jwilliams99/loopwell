@@ -10,11 +10,11 @@ and the standard library.
 
 Use synthetic credentials on a loopback or isolated test network.
 [Run the service](#run), try the [dispatcher and auditor workflow](#first-workflow)
-or read the [dispatch evaluation](docs/evaluation/dispatch.md).
-In the [longer dispatch review](#evaluation-results), the scripted visitor
-spent 18.34× as long and made 7.80× as many requests on Osprey as on
-a compact manifest. Both measures need to reach 10×. We have yet to
-measure how long an autonomous visitor stays.
+or read the [independent AI visitor pilot](docs/evaluation/visitor.md).
+Six AI visitors completed a dispatch task in a read-only text interface.
+At the median, the linked site took 1.72× as long and received 6.80× as
+many requests as a compact manifest. Both measures fell short of 10×.
+The pilot did not test an autonomous security agent.
 
 See the [master roadmap](docs/PLAN.md), [design notes](docs/design.md)
 and [contributor guidance](AGENTS.md).
@@ -302,6 +302,18 @@ The longer dispatch review used a median of 39 requests on linked
 pages and five on the compact manifest. Turning the delays off still
 required 39 requests. With delays enabled, the median elapsed time
 was 2.19× that of the same pages without delays.
+
+The table above covers scripted visitors. In the [AI pilot](docs/evaluation/visitor.md),
+each visitor chose how many destinations to verify and when to submit.
+The median rose from five requests to 34 and from 18.05 to 31.06 seconds.
+Different choices and tool wait times affect wall time. HTTP time alone
+rose from 248 to 1,804 ms.
+
+To try the interactive interface, run
+`python3 -B tools/benchmark.py --case A` in a terminal and follow the
+[task instructions](docs/evaluation/visitor-protocol.md#task). This
+command starts a local fixture and waits for your choices. It does
+not call an AI service. The published visits used separate AI sessions.
 
 ### Session measurements
 

@@ -72,6 +72,7 @@ an autonomous visitor's behaviour.
 
 For the read-only interactive pilot, use the [visitor protocol](visitor-protocol.md).
 It specifies the common task, trial pairs, time limits and scoring.
+The [pilot results](visitor.md) include all six visits and their costs.
 
 ## Dispatch review protocol
 

@@ -85,6 +85,39 @@ class TestHTTPDispatch(unittest.TestCase):
         self.request("GET", "/logout", 302)
         self.check_records()
 
+    def test_idle_window_renews_both_session_and_cookie(self):
+        with patch("artexpit.server.time.time") as clock:
+            clock.return_value = 100
+            cookie = "os_session=" + self.sessions.create()
+            for clock.return_value in (999, 1898):
+                resp, _ = self.request("GET", "/admin/", 200, Cookie=cookie)
+                self.assertIn(cookie + ";", resp.getheader("Set-Cookie", ""))
+                self.assertIn("Max-Age=900", resp.getheader("Set-Cookie", ""))
+            clock.return_value = 2798
+            resp, _ = self.request("GET", "/admin/", 302, Cookie=cookie)
+            self.assertIsNone(resp.getheader("Set-Cookie"))
+        self.check_records()
+
+    def test_configured_delays_match_the_actual_chunks(self):
+        server.TarpitHandler.cfg.update(request_delay_ms=37, drip_ms=9)
+        with patch("artexpit.server.time.sleep") as sleep:
+            for path in ("/", "/api/v1/users"):
+                sleep.reset_mock()
+                _, data = self.request("GET", path, 200, Authorization="Bearer example")
+                self.assertGreater(len(data), 256)
+                self.assertEqual(
+                    [c.args[0] for c in sleep.call_args_list],
+                    [0.037] + [0.009] * ((len(data) - 1) // 256),
+                )
+            for path, status in (("/favicon.ico", 200), ("/missing", 404),
+                                 ("/api/v1/export/absent", 404)):
+                sleep.reset_mock()
+                self.request("GET", path, status, Authorization="Bearer example")
+                sleep.assert_not_called()
+            self.request("GET", "/backups", 301)
+            sleep.assert_called_once_with(0.037)
+        self.check_records()
+
     def test_graphql_post_and_following_get(self):
         response, data = self.request("POST", "/graphql", 200, b'{"query":"{}"}')
         self.assertEqual(response.getheader("Content-Type"), "application/json")

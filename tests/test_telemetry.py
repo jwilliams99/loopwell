@@ -92,6 +92,37 @@ class TestTelemetry(unittest.TestCase):
         server.TarpitHandler(connection, (PEER, 1234), None)
         return connection.output.partition(b"\r\n\r\n")[2]
 
+    def test_recovery_refuses_broken_tail(self):
+        self.records.write_text('{"seq":1')
+        with self.assertRaises(ValueError):
+            self.recorder._load_chain_state()
+
+    def test_rotation_restart_and_storage_limit(self):
+        def restart():
+            return stats.Recorder(
+                self.recorder.operator_pub, self.keys / "server", self.records,
+                segment_bytes=1500, segments=3,
+            )
+
+        recorder = restart()
+        for _ in range(3):
+            recorder.record("example", data="x" * 300)
+            recorder = restart()
+        with self.assertRaises(OSError):
+            recorder.record("full", data="x" * 300)
+        self.assertEqual(len(list(stats.record_files(self.records))), 3)
+        self.report()
+        with self.assertRaises(OSError):
+            restart()
+        oldest = next(stats.record_files(self.records))
+        archived = oldest.rename(self.records.parent / "archive")
+        recorder.fault.unlink()
+        resumed = restart()
+        self.assertEqual(resumed._seq, 4)
+        resumed.record("resumed", data="x" * 300)
+        archived.rename(oldest)
+        self.assertEqual(len(self.report()[0]), 4)
+
     def report(self):
         verified = subprocess.run(
             [

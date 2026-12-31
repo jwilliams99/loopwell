@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import threading
 import time
 from pathlib import Path
@@ -39,11 +40,21 @@ def generate_server_keys(state_dir: Path) -> None:
     pub = state_dir / "server-pub.pem"
     if keys.exists() and pub.exists():
         return
+    if keys.exists() or pub.exists() or any(state_dir.glob("records.jsonl*")):
+        raise ValueError("restore the original server key pair before starting")
     n, e, d = crypto.generate_rsa_key(4096)
     p, q = crypto._factor_pair(n, e, d)
-    keys.write_text(crypto.private_key_pem(n, e, d, p, q))
+    with os.fdopen(os.open(keys, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as fh:
+        fh.write(crypto.private_key_pem(n, e, d, p, q))
     pub.write_text(crypto.public_key_pem(n, e))
     os.chmod(keys, 0o600)
+
+
+def record_files(path: Path):
+    """Closed segments named by final sequence number, then the active log."""
+    yield from sorted(path.parent.glob(path.name + "." + "[0-9]" * 20))
+    if path.exists():
+        yield path
 
 
 class Recorder:
@@ -58,7 +69,15 @@ class Recorder:
     GENESIS = "0" * 64
 
     def __init__(self, operator_pub: tuple[int, int], server_key_pem: Path,
-                 records_path: Path):
+                 records_path: Path, segment_bytes: int = 16777216, segments: int = 8):
+        self.segment_bytes = segment_bytes
+        self.segments = segments
+        if segments < 2:
+            raise ValueError("at least two record segments are required")
+        self.fault = records_path.with_suffix(".stopped")
+        if self.fault.exists():
+            raise OSError("restore storage and acknowledge the recording fault")
+        self.failed = False
         self.operator_pub = operator_pub
         self.server_key = crypto.parse_private_pkcs8(server_key_pem.read_text())
         self.records_path = records_path
@@ -67,38 +86,67 @@ class Recorder:
 
     def _load_chain_state(self) -> tuple[int, str]:
         """Resume an existing chain after a restart (or start at seq 1)."""
-        if not self.records_path.exists():
-            return 1, self.GENESIS
-        last = None
-        count = 0
-        try:
-            with self.records_path.open() as fh:
+        paths = list(record_files(self.records_path))
+        self.closed = sum(p != self.records_path for p in paths)
+        if self.closed >= self.segments or any(p.stat().st_size > self.segment_bytes for p in paths):
+            raise OSError("existing records exceed configured capacity")
+        seq = None
+        prev = self.GENESIS
+        for path in paths:
+            with path.open() as fh:
                 for line in fh:
-                    line = line.strip()
-                    if line:
-                        count += 1
-                        last = line
-            if last is None:
-                return 1, self.GENESIS
-            sealed = json.loads(last)
-            seq = int(sealed["seq"]) + 1 if "seq" in sealed else count + 1
-            return seq, crypto.chain_hash(sealed)
-        except (OSError, ValueError, KeyError, TypeError):
-            return 1, self.GENESIS
+                    if not line.endswith("\n"):
+                        raise ValueError("incomplete sealed record")
+                    sealed = json.loads(line)
+                    if not isinstance(sealed, dict):
+                        raise ValueError("invalid sealed record")
+                    if seq is None:
+                        seq = sealed.get("seq", 1)
+                        if seq != 1:
+                            prev = sealed.get("prev")
+                    if sealed.get("seq", seq) != seq or sealed.get("prev", prev) != prev:
+                        raise ValueError("record sequence or previous hash mismatch")
+                    crypto.verify_envelope(sealed, self.server_key[:2])
+                    prev = crypto.chain_hash(sealed)
+                    seq += 1
+            if path != self.records_path and (seq is None or not path.name.endswith(f".{seq-1:020d}")):
+                raise ValueError("invalid closed segment")
+        return seq or 1, prev
+
+    def _append(self, line: bytes, seq: int):
+        path = self.records_path
+        if len(line) > self.segment_bytes:
+            raise OSError("record exceeds segment size")
+        if path.exists() and path.stat().st_size + len(line) > self.segment_bytes:
+            if self.closed + 1 >= self.segments:
+                raise OSError("archive closed segments before restarting")
+            path.rename(path.with_name(f"{path.name}.{seq-1:020d}"))
+            self.closed += 1
+        if self.closed >= self.segments:
+            raise OSError("too many stored segments")
+        with path.open("ab") as fh:
+            fh.write(line)
+            fh.flush()
+            os.fsync(fh.fileno())
 
     def record(self, event: str, **fields) -> None:
         rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "event": event, **fields}
         with self._lock:
+            if self.failed:
+                raise OSError("recording suspended")
             seq, prev = self._seq, self._prev
             sealed = crypto.seal(rec, self.operator_pub,
                                  (self.server_key[0], self.server_key[2]),
                                  seq=seq, prev=prev)
             line = json.dumps(sealed, separators=(",", ":")) + "\n"
-            with self.records_path.open("a") as fh:
-                fh.write(line)
-                fh.flush()
-                os.fsync(fh.fileno())
+            try:
+                self._append(line.encode(), seq)
+            except OSError:
+                self.failed = True
+                print("Sealed recording unavailable. Check storage.", file=sys.stderr)
+                self.fault.touch(mode=0o600)
+                raise
             self._seq = seq + 1
             self._prev = crypto.chain_hash(sealed)
 

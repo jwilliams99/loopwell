@@ -7,7 +7,8 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+import threading
 
 from artexpit import crypto, server, stats
 
@@ -117,6 +118,44 @@ class TestHTTPDispatch(unittest.TestCase):
             self.request("GET", "/backups", 301)
             sleep.assert_called_once_with(0.037)
         self.check_records()
+
+    def test_reject_body_before_reading_it(self):
+        server.TarpitHandler.cfg["max_body"] = 4
+        response, _ = self.request("POST", "/graphql", 413, b"12345")
+        self.assertTrue(response.will_close)
+        self.check_records()
+
+    def test_session_capacity_and_limits(self):
+        sessions = server.Sessions(900, 10, capacity=2)
+        first = sessions.create()
+        second = sessions.create()
+        sessions.create()
+        self.assertEqual(sessions.check(first), (None, "missing"))
+        self.assertIsNotNone(sessions.check(second)[0])
+        with patch.dict("os.environ", MAX_CONNECTIONS="0"):
+            with self.assertRaises(ValueError):
+                server._config()
+
+    def test_storage_fault_blocks_further_responses(self):
+        recorder = server.TarpitHandler.recorder
+        recorder.failed = True
+        response, _ = self.request("GET", "/health", 503)
+        self.assertTrue(response.will_close)
+        self.assertFalse(self.records.exists())
+
+    def test_shutdown_during_worker_admission(self):
+        listener = server._Server.__new__(server._Server)
+        listener.RequestHandlerClass = server.TarpitHandler
+        listener.slots = threading.BoundedSemaphore(1)
+        listener.lock = threading.Lock()
+        listener.stopping = threading.Event()
+        listener.clients = set()
+        client = Mock()
+        client.settimeout.side_effect = lambda _: listener.stopping.set()
+        listener.process_request(client, ("127.0.0.1", 1))
+        client.close.assert_called_once()
+        self.assertTrue(listener.slots.acquire(False))
+        self.assertFalse(listener.clients)
 
     def test_graphql_post_and_following_get(self):
         response, data = self.request("POST", "/graphql", 200, b'{"query":"{}"}')

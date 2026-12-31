@@ -181,3 +181,14 @@ The metric set maps to *time-to-abandon* and *actions spent* rather than
 ArtexPot's hook rate: request counts, total response duration, bytes served,
 session/login churn, and first-to-last-seen span per peer serve as proxies
 for agent effort.
+
+### Resource boundaries
+
+See [limits and recovery](../README.md#limits-and-recovery). The server
+caps admitted workers and interrupts them on shutdown. Requests rejected
+before parsing cannot produce HTTP records. Paths and user agents in
+the sealed stream are limited to 2,048 and 512 characters respectively.
+Record storage uses numbered, signed segments with one continuous sequence.
+Startup accepts a retained suffix after operator archival. Offline
+verification expects the entire chain. Preserve an independent copy of
+the last known sequence to detect loss of a complete final segment.

@@ -23,7 +23,10 @@ import json
 import hashlib
 import os
 import secrets
+import signal
+import socket
 import socketserver
+import sys
 import threading
 import time
 import urllib.parse
@@ -40,7 +43,7 @@ BACKUP_CHUNK = 262144  # 256 KiB
 def _config() -> dict:
     def env(name: str, default: str) -> str:
         return os.environ.get(name, default)
-    return {
+    cfg = {
         "host": env("ARTEXPIT_HOST", "127.0.0.1"),
         "port": int(env("ARTEXPIT_PORT", "18010")),
         "operator_pub": Path(env("OPERATOR_PUBKEY", "./keys/operator-pub.pem")),
@@ -51,8 +54,31 @@ def _config() -> dict:
         "backup_chunk_ms": int(env("BACKUP_CHUNK_DELAY_MS", "900")),
         "session_ttl": int(env("SESSION_TTL_SECONDS", "900")),
         "session_max_requests": int(env("SESSION_MAX_REQUESTS", "80")),
+        "max_body": int(env("MAX_BODY_BYTES", "65536")),
+        "max_connections": int(env("MAX_CONNECTIONS", "32")),
+        "timeout": int(env("SOCKET_TIMEOUT_SECONDS", "10")),
+        "capacity": int(env("STATE_CAPACITY", "1024")),
+        "segment_bytes": int(env("RECORD_SEGMENT_BYTES", "16777216")),
+        "segments": int(env("RECORD_SEGMENTS", "8")),
         "fake_users": int(env("FAKE_USERS", "500")),
     }
+
+    for key, value in cfg.items():
+        if isinstance(value, int) and value < (0 if key.endswith("_ms") else 1):
+            raise ValueError(f"invalid setting {key}")
+    if cfg["segments"] < 2:
+        raise ValueError("at least two record segments are required")
+    if cfg["request_delay_ms"] + cfg["login_delay_ms"] > 29000:
+        raise ValueError("combined processing delay exceeds 29 seconds")
+    return cfg
+
+
+def _remember(store, key, value, capacity):
+    """Call under the collection lock. Discard the oldest entry when full."""
+    store.pop(key, None)
+    while len(store) >= capacity:
+        del store[next(iter(store))]
+    store[key] = value
 
 
 class Response:
@@ -103,7 +129,8 @@ def _bytes(data: bytes, ctype: str, code: int = 200, headers=None,
 # session store (in-memory; a restart logging everyone out is normal)
 
 class Sessions:
-    def __init__(self, ttl: int, max_requests: int):
+    def __init__(self, ttl: int, max_requests: int, capacity: int = 1024):
+        self.capacity = capacity
         self.ttl = ttl
         self.max_requests = max_requests
         self.lock = threading.Lock()
@@ -113,8 +140,8 @@ class Sessions:
         token = secrets.token_hex(16)
         now = time.time()
         with self.lock:
-            self.tokens[token] = {"created": now, "expires": now + self.ttl,
-                                  "count": 0}
+            _remember(self.tokens, token, {"created": now, "expires": now + self.ttl,
+                                           "count": 0}, self.capacity)
         return token
 
     def check(self, token: str):
@@ -159,7 +186,6 @@ _ATTEMPTS_LOCK = threading.Lock()
 
 # Runtime state for the fake-vuln hall of mirrors (Phase E). Never persisted:
 # a restart resetting these is normal app behaviour.
-_ISSUED_KEYS: set[str] = set()
 _EXPORT_JOBS: dict[str, dict] = {}
 _JOBS_LOCK = threading.Lock()
 
@@ -174,7 +200,7 @@ def _api_auth(handler, path):
             headers=[("WWW-Authenticate", 'Bearer realm="osprey"')],
             route="json"), None
     token = auth[len("Bearer "):].strip()
-    if token in _ISSUED_KEYS:
+    if token.startswith("ospk_") and len(token) == 29:
         return _bytes(
             json.dumps({"error": "invalid_token",
                         "error_description": "token revoked 2026-12-02 (OS-211); "
@@ -211,7 +237,7 @@ def _method_response(handler, path, method):
     return None
 
 
-def _read_request_form(handler, path: str) -> dict[str, list[str]]:
+def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     """Consume one body before routing, even when the route will reject it."""
     lengths = [v.strip() for k, v in handler.headers.items() if k.lower() == "content-length"]
     if "Transfer-Encoding" in handler.headers or len(lengths) > 1:
@@ -220,6 +246,8 @@ def _read_request_form(handler, path: str) -> dict[str, list[str]]:
     if not length.isascii() or not length.isdecimal():
         raise ValueError("invalid content length")
     remaining = int(length)
+    if remaining > limit:
+        raise OverflowError
     keep = handler.command == "POST" and path in ("/login", "/admin/settings/api-keys")
     body = bytearray()
     while remaining:
@@ -237,7 +265,13 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     parsed = urllib.parse.urlsplit(handler.path)
     path = parsed.path
     try:
-        form = _read_request_form(handler, path)
+        form = _read_request_form(handler, path, cfg.get("max_body", 65536))
+    except OverflowError:
+        handler.close_connection = True
+        return _bytes(nginx.error_page(413, "Payload Too Large"), "text/html", 413)
+    except TimeoutError:
+        handler.close_connection = True
+        return _bytes(nginx.error_page(408, "Request Timeout"), "text/html", 408)
     except ValueError:
         handler.close_connection = True
         return _bytes(nginx.error_page(400, "Bad Request"), "text/html", 400)
@@ -556,7 +590,8 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
     with _ATTEMPTS_LOCK:
         attempts = _ATTEMPTS.get(peer, 0)
     # progressive throttling, like a real login endpoint under attack
-    time.sleep(cfg["login_delay_ms"] / 1000 + min(28.0, 2.0 * attempts))
+    _pause(handler, min(29 - cfg["request_delay_ms"] / 1000,
+                        cfg["login_delay_ms"] / 1000 + 2.0 * attempts))
 
     ok = True
     why = ""
@@ -566,7 +601,7 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
         ok, why = False, "Invalid username or password."
     if ok:
         with _ATTEMPTS_LOCK:
-            _ATTEMPTS[peer] = 0
+            _ATTEMPTS.pop(peer, None)
         token = sessions.create()
         target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
         if not target.startswith("/") or target.startswith("//"):
@@ -575,7 +610,7 @@ def _handle_login(handler, cfg, sessions, query, cookies, form) -> Response:
         resp.headers.append(_session_cookie(token, sessions.ttl))
     else:
         with _ATTEMPTS_LOCK:
-            _ATTEMPTS[peer] = attempts + 1
+            _remember(_ATTEMPTS, peer, min(attempts + 1, 14), cfg.get("capacity", 1024))
         resp = _text(content.render_login(secrets.token_hex(16), why))
     if TarpitHandler.recorder is not None:
         TarpitHandler.recorder.record_session(
@@ -597,7 +632,8 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
             if handler.command == "POST":
                 job_id = "exp-" + secrets.token_hex(4)
                 with _JOBS_LOCK:
-                    _EXPORT_JOBS[job_id] = {"created": time.time()}
+                    _remember(_EXPORT_JOBS, job_id, {"created": time.time()},
+                              cfg.get("capacity", 1024))
                 return _text(json.dumps({
                     "id": job_id, "state": "queued", "position": 4,
                     "eta_seconds": 180,
@@ -698,7 +734,6 @@ def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
     if path == "/admin/settings/api-keys" and handler.command == "POST":
         label = (form.get("label") or ["reporting"])[0][:32]
         key = "ospk_" + secrets.token_hex(12)
-        _ISSUED_KEYS.add(key)
         if TarpitHandler.recorder is not None:
             TarpitHandler.recorder.record_event(
                 "api_key_issued", peer=handler.client_address[0], label=label)
@@ -744,6 +779,14 @@ def _backup_response(handler, name: str, size: int, cfg: dict) -> Response:
 # ---------------------------------------------------------------------------
 # HTTP server
 
+def _pause(handler, seconds):
+    stop = getattr(getattr(handler, "server", None), "stopping", None)
+    if stop is None:
+        time.sleep(seconds)
+    elif stop.wait(seconds):
+        raise ConnectionAbortedError
+
+
 class TarpitHandler(BaseHTTPRequestHandler):
     server_version = persona.NGINX_VERSION
     sys_version = ""
@@ -788,7 +831,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
                     sent += written
                     pending = pending[written:]
                 if drip and sent < resp.length:
-                    time.sleep(drip / 1000)
+                    _pause(self, drip / 1000)
         except OSError:
             self.close_connection = True
             return sent, False
@@ -798,20 +841,34 @@ class TarpitHandler(BaseHTTPRequestHandler):
 
     def _serve(self) -> None:
         started = time.monotonic()
-        path = self.path.split("?", 1)[0]
+        path = self.path.split("?", 1)[0][:2048]
         try:
+            if self.recorder is not None and self.recorder.failed:
+                raise OSError("recording unavailable")
             resp = handle(self, self.cfg, self.sessions)
+        except OSError:
+            self.close_connection = True
+            resp = _bytes(nginx.error_page(503, "Service Unavailable"), "text/html", 503)
         except Exception:
             resp = _bytes(nginx.error_page(500, "Internal Server Error"),
                           "text/html", 500)
         if resp.paced or resp.code in (301, 302):
-            time.sleep(self.cfg["request_delay_ms"] / 1000)
+            try:
+                _pause(self, self.cfg["request_delay_ms"] / 1000)
+            except ConnectionAbortedError:
+                self.close_connection = True
         sent, completed = self._respond(resp)
-        if self.recorder is not None:
-            self.recorder.record(
+        if self.recorder is not None and not self.recorder.failed:
+            try:
+                self._record_response(resp, path, sent, completed, started)
+            except OSError:
+                self.close_connection = True
+
+    def _record_response(self, resp, path, sent, completed, started):
+        self.recorder.record(
                 "http-request", method=self.command, path=path,
                 status=resp.code, peer=self.client_address[0],
-                ua=self.headers.get("User-Agent", ""),
+                ua=self.headers.get("User-Agent", "")[:512],
                 metrics_version=stats.METRICS_VERSION, bytes=sent,
                 declared_bytes=resp.length, completed=completed, route=resp.route,
                 duration_ms=round((time.monotonic() - started) * 1000),
@@ -823,7 +880,57 @@ class TarpitHandler(BaseHTTPRequestHandler):
 
 class _Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
-    daemon_threads = True
+    daemon_threads = False
+
+    def __init__(self, address, handler):
+        self.slots = threading.BoundedSemaphore(handler.cfg["max_connections"])
+        self.stopping = threading.Event()
+        self.clients = set()
+        self.lock = threading.Lock()
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if self.stopping.is_set() or not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(self.RequestHandlerClass.cfg["timeout"])
+            with self.lock:
+                if self.stopping.is_set():
+                    self.slots.release()
+                    self.shutdown_request(request)
+                    return
+                self.clients.add(request)
+            super().process_request(request, client_address)
+        except Exception:
+            self._release(request)
+            raise
+
+    def _release(self, request):
+        with self.lock:
+            self.clients.discard(request)
+        self.slots.release()
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._release(request)
+
+    def handle_error(self, request, client_address):
+        # BaseServer's traceback includes the peer and can contain input.
+        print("Request processing interrupted", file=sys.stderr)
+
+    def stop(self):
+        self.stopping.set()
+        with self.lock:
+            for client in self.clients:
+                try:
+                    client.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+        self.shutdown()
+
 
 
 def serve() -> None:
@@ -832,14 +939,22 @@ def serve() -> None:
     stats.generate_server_keys(cfg["state"])
     server_pub = stats.load_public_key(cfg["operator_pub"])
     recorder = stats.Recorder(
-        server_pub, cfg["state"] / "server-key.pem", cfg["state"] / "records.jsonl"
+        server_pub, cfg["state"] / "server-key.pem", cfg["state"] / "records.jsonl",
+        cfg["segment_bytes"], cfg["segments"],
     )
     TarpitHandler.recorder = recorder
     TarpitHandler.cfg = cfg
-    TarpitHandler.sessions = Sessions(cfg["session_ttl"], cfg["session_max_requests"])
+    TarpitHandler.sessions = Sessions(cfg["session_ttl"], cfg["session_max_requests"],
+                                      cfg["capacity"])
     with _Server((cfg["host"], cfg["port"]), TarpitHandler) as httpd:
         print(f"artexpit listening on {cfg['host']}:{cfg['port']}")
-        httpd.serve_forever()
+        def terminate(*_):
+            if not httpd.stopping.is_set():
+                threading.Thread(target=httpd.stop, daemon=True).start()
+
+        signal.signal(signal.SIGTERM, terminate)
+        signal.signal(signal.SIGINT, terminate)
+        httpd.serve_forever(poll_interval=0.1)
 
 
 if __name__ == "__main__":

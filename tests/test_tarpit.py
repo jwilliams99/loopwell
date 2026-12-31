@@ -223,7 +223,6 @@ class TestHallOfMirrors(unittest.TestCase):
         server.TarpitHandler.cfg = CFG
         server.TarpitHandler.sessions = self.sessions
         server.TarpitHandler.recorder = None
-        server._ISSUED_KEYS.clear()
         server._EXPORT_JOBS.clear()
         self.cookie = f"os_session={self.sessions.create()}"
 

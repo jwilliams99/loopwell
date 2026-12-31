@@ -1,6 +1,10 @@
 """AI visitors operate only on surfaced synthetic business records."""
 
 import io
+import json
+import os
+import sys
+import time
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
@@ -20,6 +24,40 @@ class VisitorTests(unittest.TestCase):
             )
         )
         self.output = self.enterContext(redirect_stdout(io.StringIO()))
+
+    def test_terminal_reads_one_line_at_a_time_and_bounds_wait(self):
+        read, write = os.pipe()
+        with os.fdopen(read, "rb") as source, patch.object(sys, "stdin", source):
+            with os.fdopen(write, "wb", buffering=0) as sink:
+                with self.assertRaises(TimeoutError):
+                    visitor.read_command(time.monotonic() + 0.01)
+                sink.write(b"open next\nfinish\n")
+                self.assertEqual(
+                    visitor.read_command(time.monotonic() + 2), "open next"
+                )
+                self.assertEqual(visitor.read_command(time.monotonic() + 2), "finish")
+            with self.assertRaises(EOFError):
+                visitor.read_command(time.monotonic() + 2)
+
+    def test_practice_terminal_ends_with_one_scored_record(self):
+        read, write = os.pipe()
+        with os.fdopen(write, "wb") as sink:
+            sink.write(b"finish SHP-000001/MFE/132423 SHP-000004/ORD/690927\n")
+        with (
+            os.fdopen(read, "rb") as source,
+            patch.object(sys, "stdin", source),
+            patch.object(sys, "argv", ["benchmark", "--case", "demo"]),
+        ):
+            benchmark.main()
+        rows = [
+            json.loads(line.removeprefix("RESULT "))
+            for line in self.output.getvalue().splitlines()
+            if line.startswith("RESULT ")
+        ]
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0]["correct"])
+        self.assertEqual(rows[0]["case"], "demo")
+        self.assertNotIn("_seen", rows[0])
 
     def test_fixtures_and_no_unbounded_inputs(self):
         with self.assertRaises(ValueError):

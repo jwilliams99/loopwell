@@ -27,6 +27,16 @@ class Interop(unittest.TestCase):
             self.assertEqual(crypto.aes_gcm_encrypt(key, plain), (iv, expected))
         self.assertEqual(crypto.aes_gcm_decrypt(key, iv, expected), plain)
 
+    def test_public_key_requires_a_bit_string_with_zero_padding(self):
+        # Only the framing is under test. No key material is needed.
+        for framing, message in (
+            (b"\x04\x01\x00", "expected BIT STRING"),
+            (b"\x03\x01\x01", "unexpected BIT STRING padding"),
+        ):
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(ValueError, message):
+                    crypto.parse_public_spki(b"\x30\x05\x30\x00" + framing)
+
     def test_openssl_signature_and_wrap(self):
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
         n, e, d = crypto.generate_rsa_key(2048)

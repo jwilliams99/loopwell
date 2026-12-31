@@ -98,6 +98,34 @@ class TestTelemetry(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.recorder._load_chain_state()
 
+    def test_recovery_rejects_non_record_and_inconsistent_links(self):
+        self.recorder.record("first")
+        self.recorder.record("second")
+        first, second = self.records.read_text().splitlines()
+        for label, tail, message in (
+            ("array", [], "invalid sealed record"),
+            (
+                "sequence",
+                dict(json.loads(second), seq=3),
+                "sequence or previous hash mismatch",
+            ),
+            (
+                "link",
+                dict(json.loads(second), prev="bad"),
+                "sequence or previous hash mismatch",
+            ),
+        ):
+            with self.subTest(case=label):
+                self.records.write_text(first + "\n" + json.dumps(tail) + "\n")
+                with self.assertRaisesRegex(ValueError, message):
+                    self.recorder._load_chain_state()
+
+    def test_recovery_rejects_misnumbered_segment(self):
+        self.recorder.record("first")
+        self.records.rename(self.records.with_name(f"{self.records.name}.{2:020d}"))
+        with self.assertRaisesRegex(ValueError, "invalid closed segment"):
+            self.recorder._load_chain_state()
+
     def test_rotation_restart_and_storage_limit(self):
         def restart():
             return stats.Recorder(

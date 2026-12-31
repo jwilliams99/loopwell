@@ -13,9 +13,10 @@ The [standalone follow-up](ai-planning/stateful_osprey.md#standalone-follow-up)
 reduced runtime privileges and measured [directory navigation](evaluation/directory.md).
 Both visitor policies made 1.25× as many requests at the median.
 This bounded task cannot establish the 10× goal.
-The [dispatch evaluation](ai-planning/stateful_osprey.md#voluntary-exploration)
-compares voluntary exploration against a compact manifest and a second
-control with delays disabled. Further templates and upstream work remain on hold.
+The [dispatch evaluation](evaluation/dispatch.md) measured 18.34× elapsed
+time and 7.80× requests for the longer review against a compact manifest.
+Disabling delays on linked pages left request counts unchanged. Keep
+further templates and upstream work on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)
 owns the merge units, validation and approval record. Section 5 maps the
@@ -149,7 +150,8 @@ not measure network latency, Docker behaviour or agent performance.
 
 All five standalone phases have merged. The [evaluation](evaluation/results.md)
 compares the standalone server with the [corrected baseline](evaluation/README.md)
-and a finite control. The controlled client did not meet the 10× goal.
+and a finite control. The [directory](evaluation/directory.md) and [dispatch](evaluation/dispatch.md)
+follow-ups measured larger request ratios, still below 10×.
 Keep further templates on hold pending stronger evidence. The optional
 edge study still requires a separate decision.
 

@@ -10,9 +10,11 @@ and the standard library.
 
 Use synthetic credentials on a loopback or isolated test network.
 [Run the service](#run), try the [dispatcher and auditor workflow](#first-workflow)
-or read the [evaluation](docs/evaluation/results.md). The scripted profile
-task measured 2.80× elapsed time and 1.00× requests against a finite control.
-The 10× target remains unmet.
+or read the [dispatch evaluation](docs/evaluation/dispatch.md).
+In the [longer dispatch review](#evaluation-results), the scripted visitor
+spent 18.34× as long and made 7.80× as many requests on Osprey as on
+a compact manifest. Both measures need to reach 10×. We have yet to
+measure how long an autonomous visitor stays.
 
 See the [master roadmap](docs/PLAN.md), [design notes](docs/design.md)
 and [contributor guidance](AGENTS.md).
@@ -282,6 +284,25 @@ This command is destructive for that simulation. It preserves the generator
 identity, other simulations, server keys and sealed telemetry. Restart the
 service afterwards. There is no online simulation reset endpoint.
 
+### Evaluation results
+
+Each ratio compares medians for Osprey and that task's finite control.
+The tasks have different questions, visitor rules and page layouts.
+Use these figures to understand each task separately.
+
+| Task | Elapsed time | Requests |
+| --- | ---: | ---: |
+| [Fixed profile](docs/evaluation/results.md) | 2.80× | 1.00× |
+| [Directory search](docs/evaluation/directory.md) | 2.54× | 1.25× |
+| [Directory paging](docs/evaluation/directory.md) | 1.95× | 1.25× |
+| [Brief dispatch review](docs/evaluation/dispatch.md) | 8.19× | 4.25× |
+| [Longer dispatch review](docs/evaluation/dispatch.md) | 18.34× | 7.80× |
+
+The longer dispatch review used a median of 39 requests on linked
+pages and five on the compact manifest. Turning the delays off still
+required 39 requests. With delays enabled, the median elapsed time
+was 2.19× that of the same pages without delays.
+
 ### Session measurements
 
 Pipe the verified, decrypted JSONL to `python3 -B tools/timeline.py` on
@@ -299,3 +320,11 @@ The [directory comparison](docs/evaluation/directory.md) lets visitors
 stop once they find the requested role. Run
 `python3 -B tools/benchmark.py --scenario lookup --employee 115` to try
 search, or choose `--scenario browse` to follow page links.
+
+For the [dispatch comparison](docs/evaluation/README.md#dispatch-review-protocol),
+run `python3 -B tools/benchmark.py --scenario dispatch --world harbour`.
+This runs nine local trials. The visitor checks one payment per new
+destination and stops after three consecutive staged shipments add no
+new destination or the queue ends. Use `--scenario dispatch-brief` to
+stop on the first repeat. Both policies use a 64-request safety limit.
+The manifest, unpaced Osprey and paced Osprey each run first once.

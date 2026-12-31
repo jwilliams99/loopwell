@@ -34,8 +34,8 @@ Agent guidance: [`AGENTS.md`](AGENTS.md).
       RSA-OAEP-SHA256 to the operator's RSA-4096 public key. The operator
       private key lives offline — the server cannot read its own records.
     - **Integrity/origin**: each envelope is signed with the server's own
-      RSA-4096 key (RSASSA-PSS, SHA-256). With the operator public key as
-      trust anchor, the record stream is provably from this server unmodified.
+      RSA-4096 key (RSASSA-PSS, SHA-256). Verify against a trusted copy of
+      the server public key obtained independently of the log.
     - All crypto is hand-rolled stdlib-only (`artexpit/crypto.py`), mirroring
       ArtexPot's style.
 
@@ -154,3 +154,13 @@ files and filesystem overhead.
    latest intact record in place. After restoring space, move the fault
    marker out of the state directory to acknowledge the incident, then
    restart. The server verifies retained signatures and links at startup.
+
+### Record upgrade
+
+Upgrade the offline reader before the server. New servers write version 2
+and read version 1 and 2. Keep the same keys and preserve old segments.
+Earlier readers cannot verify new records. To roll back, stop ingestion,
+archive the whole chain and retain a version 2 reader. Never resume a
+version 2 chain using the earlier server. See the [format notes](docs/design.md#record-compatibility).
+The interoperability tests require the OpenSSL CLI. The runtime uses
+only the Python standard library.

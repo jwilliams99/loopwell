@@ -2,7 +2,7 @@
 
 Two key pairs with distinct roles:
 
-* Operator key (RSA-4096). Public key lives in the repo / on the server;
+* Operator key (RSA-4096). Public key is supplied at startup;
   the private key lives offline with the operator. Records are encrypted
   to the operator public key, so only the operator can read them.
 * Server key (RSA-4096). Generated on the server at first start, kept in
@@ -11,11 +11,11 @@ Two key pairs with distinct roles:
 
 Sealed record format (all fields base64url):
 
-    {"v": 1,
+    {"v": 2,
      "enc": {"alg": "RSA-OAEP-SHA256+A256GCM",
              "iv": ..., "ct": ..., "wrapped_key": ...},
      "sig": {"alg": "RSASSA-PSS-SHA256", "salt_len": 32,
-             "value": <signature over the canonical "v"+"enc" bytes>}}
+             "value": <signature over canonical v, enc and optional seq and prev>}}
 """
 
 from __future__ import annotations
@@ -25,7 +25,6 @@ import hashlib
 import hmac
 import json
 import secrets
-from pathlib import Path
 
 # RSA-OAEP with a 4096-bit modulus and SHA-256 wraps at most
 # 4096/8 - 2*32 - 2 = 446 bytes, which fits a 32-byte AES key comfortably.
@@ -278,9 +277,12 @@ def parse_private_pkcs8(text: str) -> tuple[int, int, int]:
 
 # --- RSA primitives and RSASSA-PSS -------------------------------------------
 
-def _emsa_pss_encode(msg: bytes, em_bits: int, salt: bytes) -> bytes:
+def _emsa_pss_encode(msg: bytes, em_bits: int, salt: bytes, *, legacy=False) -> bytes:
     em_len = (em_bits + 7) // 8
     m_hash = hashlib.sha256(msg).digest()
+    if not legacy:
+        # RFC 8017 section 9.1.1, steps 5 and 6.
+        m_hash = hashlib.sha256(bytes(8) + m_hash + salt).digest()
     salt_len = len(salt)
     if em_len < _HLEN + salt_len + 2:
         raise ValueError("encoding error")
@@ -315,20 +317,17 @@ def rsassa_pss_sign(n: int, d: int, msg: bytes) -> bytes:
     return s.to_bytes(k, "big")
 
 
-def rsassa_pss_verify(n: int, e: int, msg: bytes, sig: bytes) -> bool:
+def rsassa_pss_verify(n: int, e: int, msg: bytes, sig: bytes, *, legacy=False) -> bool:
     k = (n.bit_length() + 7) // 8
-    if len(sig) != k:
+    if len(sig) != k or int.from_bytes(sig, "big") >= n:
         return False
     em_bits = n.bit_length() - 1
     em_len = (em_bits + 7) // 8
     m = pow(int.from_bytes(sig, "big"), e, n)
+    if m.bit_length() > em_bits or em_len < _HLEN + _SALT_LEN + 2:
+        return False
     em = m.to_bytes(em_len, "big")
     excess = em_len * 8 - em_bits
-    if excess:
-        if em[0] >> (8 - excess):
-            return False
-    elif em[0]:
-        return False
     masked_db, m_hash2, trailer = em[:-_HLEN - 1], em[-_HLEN - 1:-1], em[-1]
     if trailer != 0xBC:
         return False
@@ -344,7 +343,7 @@ def rsassa_pss_verify(n: int, e: int, msg: bytes, sig: bytes) -> bool:
     salt = db[ps_len + 1 :]
     if len(salt) != _SALT_LEN:
         return False
-    expected = _emsa_pss_encode(msg, em_bits, salt)
+    expected = _emsa_pss_encode(msg, em_bits, salt, legacy=legacy)
     return hmac.compare_digest(em, expected)
 
 
@@ -359,12 +358,15 @@ def aes_gcm_encrypt(key: bytes, plaintext: bytes, aad: bytes = b"") -> tuple[byt
     return iv, ct + tag
 
 
-def aes_gcm_decrypt(key: bytes, iv: bytes, ct_and_tag: bytes, aad: bytes = b"") -> bytes:
+def aes_gcm_decrypt(key: bytes, iv: bytes, ct_and_tag: bytes, aad: bytes = b"",
+                    *, legacy=False) -> bytes:
+    if len(iv) != 12 or len(ct_and_tag) < 16:
+        raise ValueError("invalid record encoding")
     cipher = _Aes(key)
     ct, tag = ct_and_tag[:-16], ct_and_tag[-16:]
     if not hmac.compare_digest(_gcm_tag(cipher, iv, ct, aad), tag):
         raise ValueError("authentication failed")
-    return _gcm_crypt(cipher, iv, ct)
+    return _gcm_crypt(cipher, iv, ct, legacy=legacy)
 
 
 # --- RSA-OAEP-SHA256 -----------------------------------------------------------
@@ -498,8 +500,10 @@ def _mix_columns(state: list[int]) -> None:
         state[c * 4 + 3] = _xtime(col[0]) ^ col[0] ^ col[1] ^ col[2] ^ _xtime(col[3])
 
 
-def _gcm_crypt(cipher: _Aes, iv: bytes, data: bytes) -> bytes:
-    counter = _ghash_block(cipher, iv + b"\x00" * 3 + b"\x02")
+def _gcm_crypt(cipher: _Aes, iv: bytes, data: bytes, *, legacy=False) -> bytes:
+    counter = bytearray(iv + (2).to_bytes(4, "big"))
+    if legacy:
+        counter = bytearray(cipher.encrypt_block(counter))
     out = bytearray()
     for i in range(0, len(data), 16):
         ks = cipher.encrypt_block(counter)
@@ -528,15 +532,13 @@ def _gcm_tag(cipher: _Aes, iv: bytes, ct: bytes, aad: bytes) -> bytes:
         return y
     aad_len = len(aad)
     ct_len = len(ct)
-    pad = lambda b: b + b"\x00" * (-len(b) % 16)
+    def pad(b):
+        return b + bytes(-len(b) % 16)
+
     s = ghash(pad(aad) + pad(ct) + (aad_len * 8).to_bytes(8, "big") + (ct_len * 8).to_bytes(8, "big"))
     j0 = int.from_bytes(iv + b"\x00" * 3 + b"\x01", "big")
     tag_mask = int.from_bytes(cipher.encrypt_block((j0).to_bytes(16, "big")), "big")
     return (s ^ tag_mask).to_bytes(16, "big")
-
-
-def _ghash_block(cipher: _Aes, block: bytes) -> bytearray:
-    return bytearray(cipher.encrypt_block(block))
 
 
 def _gf_mult(x: int, y: int) -> int:
@@ -580,10 +582,10 @@ def seal(record: dict, operator_pub: tuple[int, int], server_priv: tuple[int, in
     """
     key = secrets.token_bytes(_AES_KEY_LEN)
     plaintext = json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
-    iv, blob = aes_gcm_encrypt(key, plaintext, aad=b"artexpit-v1")
+    iv, blob = aes_gcm_encrypt(key, plaintext, aad=b"artexpit-v2")
     wrapped = rsa_oaep_encrypt(operator_pub[0], operator_pub[1], key)
     out = {
-        "v": 1,
+        "v": 2,
         "enc": {
             "alg": "RSA-OAEP-SHA256+A256GCM",
             "iv": b64u(iv),
@@ -601,9 +603,16 @@ def seal(record: dict, operator_pub: tuple[int, int], server_priv: tuple[int, in
 
 def verify_envelope(sealed: dict, server_pub: tuple[int, int]) -> None:
     """Check an envelope without access to the operator's private key."""
+    version = sealed.get("v")
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("unsupported record version")
+    if (sealed["enc"]["alg"] != "RSA-OAEP-SHA256+A256GCM"
+            or sealed["sig"]["alg"] != "RSASSA-PSS-SHA256"
+            or sealed["sig"]["salt_len"] != _SALT_LEN):
+        raise ValueError("unsupported envelope settings")
     if not rsassa_pss_verify(server_pub[0], server_pub[1],
                              _canonical_for_signing(sealed),
-                             unb64u(sealed["sig"]["value"])):
+                             unb64u(sealed["sig"]["value"]), legacy=version == 1):
         raise ValueError("server signature invalid")
 
 
@@ -616,6 +625,9 @@ def unseal(sealed: dict, operator_priv_n: int, operator_d: int,
     """
     verify_envelope(sealed, server_pub)
     key = rsa_oaep_decrypt(operator_priv_n, operator_d, unb64u(sealed["enc"]["wrapped_key"]))
+    legacy = sealed["v"] == 1
     plaintext = aes_gcm_decrypt(key, unb64u(sealed["enc"]["iv"]),
-                                unb64u(sealed["enc"]["ct"]), aad=b"artexpit-v1")
+                                unb64u(sealed["enc"]["ct"]),
+                                aad=b"artexpit-v1" if legacy else b"artexpit-v2",
+                                legacy=legacy)
     return json.loads(plaintext)

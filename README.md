@@ -2,22 +2,27 @@
 
 The Python package and configuration variables still use the original name, ArtexPit.
 
-A tarpit for autonomous pentesting agents (ARTEX and friends). Unlike ArtexPot,
-whose honeypots execute code inside the agent, ArtexPit's only goal is to
-**slow the agent down**: maximal wall-clock time, requests, and reasoning spent
-on a target that never concludes — while looking like an ordinary, slightly
-messy real app so the agent never detects the tarpit.
+Loopwell is a standalone defensive tarpit. It serves a fictional Osprey
+Logistics console with generated employees and orders. Two visitors can
+sign in, see different permissions and follow a shipment across the web
+console, API and export snapshots. The application uses Python 3.12+
+and the standard library.
 
-Master plan and roadmap: [`docs/PLAN.md`](docs/PLAN.md).
-Design notes: [`docs/design.md`](docs/design.md).
-Agent guidance: [`AGENTS.md`](AGENTS.md).
+Use synthetic credentials on a loopback or isolated test network.
+[Run the service](#run), try the [dispatcher and auditor workflow](#first-workflow)
+or read the [evaluation](docs/evaluation/results.md). The scripted profile
+task measured 2.80× elapsed time and 1.00× requests against a finite control.
+The 10× target remains unmet.
+
+See the [master roadmap](docs/PLAN.md), [design notes](docs/design.md)
+and [contributor guidance](AGENTS.md).
 
 ## Design
 
-- **Tarpit server** (`artexpit/`): a fictional internal admin console
-  ("Osprey Ops Console" at Osprey Logistics) rendered deterministically from
-  the request path — same URL always shows the same page, links form a
-  bottomless but stable tree.
+- **Osprey application** (`artexpit/`)
+  - `world.py` generates linked company records from stable IDs.
+  - `storage.py` applies ordered migrations and stores simulation changes.
+  - `actions.py` defines permissions and shipment transitions.
   - `content.py` — procedural world: user directory (500 accounts, 50/page),
     profiles, activity logs, audit log, settings, docs, OpenAPI + paged API,
     JS bundle, real favicon, leaked `.env`, sparse multipart-style backup

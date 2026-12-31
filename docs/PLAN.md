@@ -27,7 +27,7 @@ environment and accessing production accounts are outside its scope.
 baseline with the same task, agent version and budget. Report elapsed time
 and request count separately. The target is at least 10× on both measures.
 Report runs that reach a budget limit separately, with the reason they
-stopped. The fixed profile task cannot establish autonomous slowdown.
+stopped. The fixed profile task measures a scripted visit. Autonomous slowdown remains unmeasured.
 
 | Question | Evidence required |
 |---|---|
@@ -141,14 +141,16 @@ not measure network latency, Docker behaviour or agent performance.
 
 ## 5. Delivery order
 
-**Phase 1 is complete.** HTTP dispatch, metrics, idle expiry, bounded storage
-and the versioned record format are covered by tests. See the [corrected
-baseline](evaluation/README.md). Phase 2 is complete. Phase 3 is complete. Phase 4 is complete. Phase 5 measures the standalone application. The observations in section 4 describe the original baseline.
+The first four phases have merged. The [evaluation](evaluation/results.md)
+compares the standalone server with the [corrected baseline](evaluation/README.md)
+and a finite control. The controlled client did not meet the 10× goal.
+Keep further templates on hold pending stronger evidence. The optional
+edge study still requires a separate decision.
 
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.
 
-| Order | Proposed outcome | Earlier work carried forward |
+| Order | Outcome | Earlier work carried forward |
 |---|---|---|
 | [1. Foundations](ai-planning/stateful_osprey.md#foundations) | Correct HTTP and telemetry, bound resource use and check record interoperability. | A–E gaps, F smoke test, G events, H hardening |
 | [2. Osprey world](ai-planning/stateful_osprey.md#world) | Generate a repeatable company with linked employees, customers, orders, shipments and invoices. | I.3 |

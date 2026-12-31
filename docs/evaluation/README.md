@@ -1,5 +1,7 @@
 # Profile task baseline
 
+See the [standalone evaluation](results.md) for the matched reruns.
+
 Run `python3 -B tools/benchmark.py --repeat 3` on the FND-6 branch
 from PR #7 to reproduce [the original six observations](v1.jsonl).
 This uses the corrected v1 application at `0a5a64c` with the FND-6

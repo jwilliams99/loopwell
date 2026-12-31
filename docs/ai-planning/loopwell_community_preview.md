@@ -1,7 +1,7 @@
 Created: 2026-12-31 14:10 Australia/Sydney\
 Completed: Not completed\
-Approved by: Pending (jwilliams99 approved the milestone scope)\
-Approved date: Pending for these implementation units\
+Approved by: jwilliams99 (implementation through independently reviewed PRs)\
+Approved date: 2026-12-31 14:32 Australia/Sydney\
 Mirrors: None
 
 # Loopwell v0.1 — standalone community preview
@@ -16,8 +16,9 @@ jwilliams99 owns the [advisory period and image review](../../README.md#develope
 Complete phase 1 by then. If either obligation slips, keep distribution
 on hold and record the blocker and owner. Do not silently extend the deadline.
 
-This plan proposes the delivery units. Publishing the plan does not start
-implementation, adopt a licence or authorise publication of an image.
+The owner approved implementation through independently reviewed PRs.
+Units on hold await the previous unit’s merge and verification.
+Licence adoption and distribution require separate decisions.
 
 ## Pre-implementation gates
 
@@ -37,6 +38,10 @@ starting each phase.
 
 ### Threat model
 
+[REL-1 image evidence](../image-review.md) identifies two unresolved
+SQLite advisories. The owner approved local testing only. Verify the affected feature and upstream fixes before
+distribution. Retain the non-root restart and scan checks below.
+
 The new exposures are dependency downloads and release signing. Apply
 the input validation, least privilege, secrets management, security test
 and supply-chain controls in `~/.agents/warp-rules/SECURITY_BY_DEFAULT.md`.
@@ -54,16 +59,16 @@ settings. A schema or record-format change would require a revised plan.
 
 ## Phase 1 — resolve release blockers
 
-**🔵 Not Started** · Work through the rows in order. Capture the initial
+**🟡 In Progress** · Work through the rows in order. Capture the initial
 findings before applying fixes. Record an owner and expiry for any
 authorised exception in the README.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| REL-1 | 📝 Pending Approval | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
-| REL-2 | 📝 Pending Approval | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
-| REL-3 | 📝 Pending Approval | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
-| REL-4 | 📝 Pending Approval | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
+| [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | 🔎 Under Review | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
+| REL-2 | ⏸️ On Hold | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
+| REL-3 | ⏸️ On Hold | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
+| REL-4 | ⏸️ On Hold | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
 
 ## Phase 2 — protect existing installations
 
@@ -72,9 +77,9 @@ only until the dependency controls land.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| REL-5 | 📝 Pending Approval | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
-| REL-6 | 📝 Pending Approval | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
-| REL-7 | 📝 Pending Approval | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
+| REL-5 | ⏸️ On Hold | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
+| REL-6 | ⏸️ On Hold | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
+| REL-7 | ⏸️ On Hold | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
 
 ## Phase 3 — prepare a verifiable release
 
@@ -83,8 +88,8 @@ build and review process until the release decision.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| REL-8 | 📝 Pending Approval | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
-| REL-9 | 📝 Pending Approval | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
+| REL-8 | ⏸️ On Hold | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
+| REL-9 | ⏸️ On Hold | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
 
 ## Release decision and rollback
 
@@ -106,4 +111,13 @@ build and review process until the release decision.
 
 ## Deviations
 
-Not applicable; plan not yet approved
+### 2026-12-31 14:37 Australia/Sydney · REL-1
+
+- Recorded by Codex. The image review found two unresolved SQLite FTS5
+  advisories despite a passing scan. Add explicit verification of fixes
+  before distribution. The affected dependency is present on both platforms.
+- Impact and remedy. Local testing only. Recheck by 14 January 2027 and
+  verify fixes before release. No change to application contracts or
+  other repositories.
+- Requires re-approval. Yes. Re-approved for local testing only by
+  jwilliams99 on 2026-12-31 14:37 Australia/Sydney.

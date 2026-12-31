@@ -13,7 +13,8 @@ organisation and learn from activity without connecting it to real accounts.
 **Next up · [v0.1 implementation plan](ai-planning/loopwell_community_preview.md).**
 The [standalone Osprey simulator](ai-planning/stateful_osprey.md) works
 locally. Its accounts, SQLite state, linked records, exports and sealed
-telemetry are the starting point. The image remains local pending review.
+telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
+Distribution remains blocked.
 The existing [CI and image commitments](../README.md#developer-checks)
 are due by 14 January 2027. Release timing depends on the checks below.
 
@@ -24,7 +25,7 @@ delivery plan. Refine the next milestone using the previous release's results.
 
 | Release | Status | What an operator can do |
 |---|---|---|
-| [v0.1](ai-planning/loopwell_community_preview.md) | 🔵 Not Started | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
+| [v0.1](ai-planning/loopwell_community_preview.md) | 🟡 In Progress | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | v0.2 | 🔵 Not Started | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |

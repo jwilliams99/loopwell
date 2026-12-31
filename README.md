@@ -18,8 +18,8 @@ security agent. The [roadmap](docs/PLAN.md) prioritises realism and useful
 defensive intelligence. The 10× slowdown remains a research target.
 
 **Next up** is the [v0.1 community preview](docs/ai-planning/loopwell_community_preview.md).
-It covers security, technical debt and packaging. The image remains local
-pending review. See the [design notes](docs/design.md) and
+It covers security, technical debt and packaging. The image is approved for local
+testing only. See the [design notes](docs/design.md) and
 [contributor guidance](AGENTS.md).
 
 ## Design
@@ -147,17 +147,12 @@ file. Coverage should stay level or improve. The check logs show skipped
 tests, coverage, duplication and scan results. Track first-pass rates and
 time to resolve findings in the PR and issue history.
 
-CI now fails on reported high or critical image findings.
-A local arm64 Trivy comparison on 31 December 2026 counted 54 high package
-findings across 17 advisories on the old Debian image. None listed a fixed
-version. A smaller Debian candidate had 52 across 26 advisories. Neither
-reported critical findings. The pinned Chainguard Python runtime reduced
-the OS package count from 87 to 35 and reported zero high or critical findings.
-[Debian coverage](https://trivy.dev/docs/latest/coverage/os/debian/) includes
-unfixed issues. [Wolfi coverage](https://trivy.dev/docs/latest/coverage/os/wolfi/)
-excludes them, so this comparison cannot establish that all 17 were fixed.
-Keep the image local pending review by jwilliams99 by 14 January 2027.
-Review upstream advisories and refresh the digest before distribution.
+CI fails on reported high or critical image findings. The
+[31 December image review](docs/image-review.md) reconciled all 17
+earlier Debian advisories. Two SQLite advisories remain open despite
+a passing scan. On 31 December 2026, jwilliams99 approved this image
+for local testing only. Recheck the open issues by 14 January 2027.
+Distribution stays blocked until fixes are verified and release checks pass.
 
 ### Limits and recovery
 

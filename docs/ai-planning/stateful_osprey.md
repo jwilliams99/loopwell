@@ -96,6 +96,12 @@ and API documentation aligned with each change. Require applicable CI,
 security and review checks before merge. Mark a phase complete only after
 all its units have merged and their acceptance criteria have been verified.
 
+**Standalone delivery completed 2026-12-31 12:20 Australia/Sydney.** All five approved phases
+merged through [PR #15](https://github.com/jwilliams99/loopwell/pull/15).
+The roadmap remains open for its conditional template and edge decisions.
+[PR #16](https://github.com/jwilliams99/loopwell/pull/16) records the
+handover and confines benchmark subprocess arguments to fixed choices.
+
 ## Delivery phases
 
 ### Foundations
@@ -154,7 +160,7 @@ transition logic.
 
 ### Evaluation
 
-**Phase 5 · 🟡 In Progress**
+**Phase 5 · 🟢 Complete**
 
 Use two comparisons. Compare Osprey with the corrected v1 tarpit from
 FND-6 to measure the overall change from v1. For the 10× target, compare
@@ -165,7 +171,7 @@ them separately. A measured shortfall is a valid benchmark result.
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
 | EVAL-1 | ✅ Complete · [PR #14](https://github.com/jwilliams99/loopwell/pull/14) | Add repeatable scenarios and offline per-session timelines. Report duration, gaps, distinct paths, observed transitions, requests, bytes, login churn, consistency failures and server costs. | Reconcile harness counts with sealed records. Include concurrent sessions, normal browsing, shared-IP visitors and interrupted runs. Use synthetic data. |
-| EVAL-2 | 🔎 Under Review · [PR #15](https://github.com/jwilliams99/loopwell/pull/15) | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
+| EVAL-2 | ✅ Complete · [PR #15](https://github.com/jwilliams99/loopwell/pull/15) | Publish matched results and limitations. Report median elapsed-time and request ratios separately, variability, stop reasons, CPU, peak memory, bandwidth and storage. | Hold task, client, budgets and environment constant. Separate capped runs from completed ones. Report unavailable denominators explicitly. Record a proceed, revise or stop decision against the roadmap target and resource limits. |
 
 **Evaluation decision.** [Matched runs](../evaluation/results.md) measured
 2.80× elapsed time and 1.00× requests against the current finite control.

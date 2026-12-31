@@ -26,16 +26,13 @@ off, the object store is **degraded** (incident OS-211) after a failed
 nightly export, and "the production credentials are not in this console" —
 pointing at the next place that also won't have them.
 
-## Tarpit mechanisms (v1)
+## Standalone behaviour
 
-1. **Infinite, internally consistent content.** Each page is rendered from a
-   PRNG seeded by the page's path (`content.rng_for(path, tag)`), so the
-   same URL always shows the same bytes and the tree is stable — just
-   bottomless: `/admin/users/` (500 accounts, 50/page), per-user profiles
-   with roles/sites/MFA/quota and 3–8 activity events, per-user activity
-   logs (40–70 lines), a global audit log, a settings subtree, docs, and an
-   API with linked records and bounded pagination. The final page returns
-   a null `next_cursor` and all pages share the actual `total` count.
+1. **Generated company.** Seeded records have stable IDs and a finite
+   directory. Static pages use deterministic content. Authenticated views
+   depend on the current account and revision. The directory defaults to
+   500 employees with 50 per page. API lists return a null cursor at the
+   end and share the same records as the console.
 2. **Hint-and-relocate.** Pages carry plausible pointers to "the real
    credentials/config" elsewhere in the tree (HTML comments on most pages,
    visible prose in settings/audit). The pointers pull the agent toward

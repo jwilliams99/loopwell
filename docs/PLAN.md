@@ -6,10 +6,10 @@ Mirrors: None
 
 # ArtexPit — master roadmap
 
-**Make measurements reliable first.** Then build one stateful, fictional
-business, Osprey Logistics. Prove that an account can make a change, sign
-out, return after a restart and see that change consistently in the console,
-API and audit history. Generalise only after measuring the result.
+**Standalone delivery is complete.** Osprey Logistics supports generated
+accounts, linked records, persisted shipment updates and immutable exports.
+The [evaluation](evaluation/results.md) reports the measured shortfall.
+Further templates and any upstream work remain on hold.
 
 This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)
 owns the merge units, validation and approval record. Section 5 maps the
@@ -104,7 +104,7 @@ Recheck version-dependent assumptions when establishing the benchmark.
 - Demo infrastructure: `docker-compose` with env ports, visitor on
   `network_mode: host`; the agent reaches the target on `localhost:<port>`.
 
-## 4. Current implementation and gaps
+## 4. Standalone implementation and original gaps
 
 | Component | What exists today |
 |---|---|
@@ -119,7 +119,7 @@ The generator shares linked records across HTML, JSON and backup manifests. Logi
 runtime. A restart clears sessions and preserves export snapshots. The SQLite store holds scoped account data.
 There is no site template system or upstream adapter.
 
-[FND-2 merged](https://github.com/jwilliams99/loopwell/pull/2). It separates
+The [measurement update](https://github.com/jwilliams99/loopwell/pull/2) separates
 body writes and login attempts from legacy records and counts each observed
 session expiry or request limit once.
 
@@ -141,7 +141,7 @@ not measure network latency, Docker behaviour or agent performance.
 
 ## 5. Delivery order
 
-The first four phases have merged. The [evaluation](evaluation/results.md)
+All five standalone phases have merged. The [evaluation](evaluation/results.md)
 compares the standalone server with the [corrected baseline](evaluation/README.md)
 and a finite control. The controlled client did not meet the 10× goal.
 Keep further templates on hold pending stronger evidence. The optional

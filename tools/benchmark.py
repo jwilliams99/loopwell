@@ -249,18 +249,37 @@ def trial(target, budget=8, scenario="profile"):
         )
 
 
+SCENARIOS = {
+    "profile": ("--scenario", "profile"),
+    "shared": ("--scenario", "shared"),
+    "interrupt": ("--scenario", "interrupt"),
+}
+
+
+def scenario_args(name):
+    try:
+        return SCENARIOS[name]
+    except KeyError as exc:
+        raise ValueError("unknown scenario") from exc
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=("finite", "osprey"))
     parser.add_argument("--repeat", type=int, default=3, choices=range(1, 11))
     parser.add_argument(
-        "--scenario", choices=("profile", "shared", "interrupt"), default="profile"
+        "--scenario", choices=tuple(SCENARIOS), default="profile"
     )
     args = parser.parse_args()
+    flags = scenario_args(args.scenario)
     if args.target:
         print(json.dumps(trial(args.target, scenario=args.scenario)))
         return
-    for _ in range(args.repeat):
+    _run_pairs(args.repeat, flags)
+
+
+def _run_pairs(repeat, flags):
+    for _ in range(repeat):
         for target in ("finite", "osprey"):
             subprocess.run(
                 [
@@ -269,8 +288,7 @@ def main():
                     __file__,
                     "--target",
                     target,
-                    "--scenario",
-                    args.scenario,
+                    *flags,
                 ],
                 env={k: os.environ[k] for k in ("PATH", "TMPDIR") if k in os.environ},
                 check=True,

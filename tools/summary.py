@@ -40,8 +40,11 @@ def supported_record(rec: object) -> bool:
     if rec["metrics_version"] != METRICS_VERSION:
         return False
     if rec.get("event") == "http-request":
-        return ("bytes" in rec and "duration_ms" in rec
-                and isinstance(rec.get("completed"), bool))
+        return (
+            "bytes" in rec
+            and "duration_ms" in rec
+            and isinstance(rec.get("completed"), bool)
+        )
     if rec.get("event") == "auth":
         return rec.get("outcome") in ("created", "failed")
     return True
@@ -65,18 +68,26 @@ def summarize(peers: dict) -> None:
             print(f"  body bytes written {ev['bytes']:,}")
             print(f"  incomplete replies {ev['incomplete']}")
         if ev["legacy_requests"]:
-            print(f"  legacy declared    {ev['legacy_bytes']:,} bytes "
-                  f"({ev['legacy_requests']} requests)")
+            print(
+                f"  legacy declared    {ev['legacy_bytes']:,} bytes "
+                f"({ev['legacy_requests']} requests)"
+            )
         print(f"  first/last seen    {ev['first']} → {ev['last']}")
-        print(f"  total response ms  {sum(durs):,}  (mean {sum(durs) // max(1, len(durs)):,}, "
-              f"p50 {percentile(durs, 50):,}, p95 {percentile(durs, 95):,})")
+        print(
+            f"  total response ms  {sum(durs):,}  (mean {sum(durs) // max(1, len(durs)):,}, "
+            f"p50 {percentile(durs, 50):,}, p95 {percentile(durs, 95):,})"
+        )
         if ev["has_metrics"]:
             print(f"  auth attempts      {ev['auth_ok']} ok / {ev['auth_fail']} failed")
             print(f"  sessions created   {ev['sessions']}")
-            print(f"  session ends       {ev['session_expired']} expired / "
-                  f"{ev['session_limit']} limited")
+            print(
+                f"  session ends       {ev['session_expired']} expired / "
+                f"{ev['session_limit']} limited"
+            )
         if ev["legacy_ok"] or ev["legacy_fail"]:
-            print(f"  legacy auth events {ev['legacy_ok']} ok / {ev['legacy_fail']} failed")
+            print(
+                f"  legacy auth events {ev['legacy_ok']} ok / {ev['legacy_fail']} failed"
+            )
             print(f"  legacy sessions    {ev['legacy_sessions']} created")
         print(f"  4xx/5xx hits       {ev['errors']}")
         top = ", ".join(f"{p}×{c}" for p, c in Counter(ev["top_paths"]).most_common(8))
@@ -88,19 +99,35 @@ def summarize(peers: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--in", dest="infile", default="-",
-                    help="decrypted JSONL (default: stdin)")
+    ap.add_argument(
+        "--in", dest="infile", default="-", help="decrypted JSONL (default: stdin)"
+    )
     args = ap.parse_args()
 
-    peers: dict[str, dict] = defaultdict(lambda: {
-        "requests": 0, "bytes": 0, "durations": [], "errors": 0,
-        "has_metrics": False, "incomplete": 0, "session_expired": 0, "session_limit": 0,
-        "legacy_requests": 0, "legacy_bytes": 0,
-        "legacy_ok": 0, "legacy_fail": 0, "legacy_sessions": 0,
-        "auth_ok": 0, "auth_fail": 0, "sessions": 0,
-        "top_paths": defaultdict(int), "max_path": "",
-        "first": None, "last": None,
-    })
+    peers: dict[str, dict] = defaultdict(
+        lambda: {
+            "requests": 0,
+            "bytes": 0,
+            "durations": [],
+            "errors": 0,
+            "has_metrics": False,
+            "incomplete": 0,
+            "session_expired": 0,
+            "session_limit": 0,
+            "legacy_requests": 0,
+            "legacy_bytes": 0,
+            "legacy_ok": 0,
+            "legacy_fail": 0,
+            "legacy_sessions": 0,
+            "auth_ok": 0,
+            "auth_fail": 0,
+            "sessions": 0,
+            "top_paths": defaultdict(int),
+            "max_path": "",
+            "first": None,
+            "last": None,
+        }
+    )
     stream = sys.stdin if args.infile == "-" else open(args.infile)
     total = bad = 0
     for line in stream:

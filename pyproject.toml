@@ -1,0 +1,3 @@
+[tool.mypy]
+# Mirror unittest discovery with -s tests for imports of shared test fixtures.
+mypy_path = "tests"

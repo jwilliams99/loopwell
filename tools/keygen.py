@@ -33,14 +33,18 @@ def main() -> None:
     if priv_path.exists():
         sys.exit(f"refusing to overwrite {priv_path}")
 
-    print(f"generating an RSA-{args.bits} key (pure python; a 4096-bit key "
-          "can take a minute or two)...")
+    print(
+        f"generating an RSA-{args.bits} key (pure python; a 4096-bit key "
+        "can take a minute or two)..."
+    )
     n, e, d = crypto.generate_rsa_key(args.bits)
     p, q = crypto._factor_pair(n, e, d)
     priv_path.write_text(crypto.private_key_pem(n, e, d, p, q))
     pub_path.write_text(crypto.public_key_pem(n, e))
     os.chmod(priv_path, 0o600)
-    print(f"private key: {priv_path}  (keep offline; never commit, never copy to the server)")
+    print(
+        f"private key: {priv_path}  (keep offline; never commit, never copy to the server)"
+    )
     print(f"public key:  {pub_path}  (safe to commit; point OPERATOR_PUBKEY at it)")
 
 

@@ -44,6 +44,7 @@ def unb64u(text: str) -> bytes:
 
 # --- RSA key generation (stdlib, no cryptography dependency) ---------------
 
+
 def generate_rsa_key(bits: int = 4096) -> tuple[int, int, int]:
     """Return (n, e, d) for a fresh RSA key. Uses Fermat prime e = 65537."""
     e = 65537
@@ -94,6 +95,7 @@ def _is_probable_prime(n: int, rounds: int = 40) -> bool:
 
 # --- DER: minimal writer/reader for PKCS#1 RSAPrivateKey / SubjectPublicKey --
 
+
 def _der_len(n: int) -> bytes:
     if n < 0x80:
         return bytes([n])
@@ -124,6 +126,7 @@ _NULL = b"\x05\x00"
 def _factor_pair(n: int, e: int, d: int) -> tuple[int, int]:
     """Recover p, q from n, e, d (standard k-permutation attack)."""
     import math
+
     k = e * d - 1
     s = 0
     t = k
@@ -148,8 +151,12 @@ def _factor_pair(n: int, e: int, d: int) -> tuple[int, int]:
 
 # --- Public key PEM (SubjectPublicKeyInfo) ----------------------------------
 
+
 def public_key_pem(n: int, e: int) -> str:
-    spki = _der_seq(_der_seq(_der_oid(_RSA_OID), _NULL), _der_bitstr(_der_seq(_der_int(n), _der_int(e))))
+    spki = _der_seq(
+        _der_seq(_der_oid(_RSA_OID), _NULL),
+        _der_bitstr(_der_seq(_der_int(n), _der_int(e))),
+    )
     body = base64.encodebytes(spki).decode().replace("\n", "")
     lines = "\n".join(body[i : i + 64] for i in range(0, len(body), 64))
     return f"-----BEGIN PUBLIC KEY-----\n{lines}\n-----END PUBLIC KEY-----\n"
@@ -161,13 +168,21 @@ def _der_bitstr(body: bytes) -> bytes:
 
 # --- Private key PEM (PKCS#8, with CRT params) -------------------------------
 
+
 def private_key_pem(n: int, e: int, d: int, p: int, q: int) -> str:
     dp = d % (p - 1)
     dq = d % (q - 1)
     qinv = pow(q, -1, p)
     pkcs1 = _der_seq(
-        _der_int(0), _der_int(n), _der_int(e), _der_int(d),
-        _der_int(p), _der_int(q), _der_int(dp), _der_int(dq), _der_int(qinv),
+        _der_int(0),
+        _der_int(n),
+        _der_int(e),
+        _der_int(d),
+        _der_int(p),
+        _der_int(q),
+        _der_int(dp),
+        _der_int(dq),
+        _der_int(qinv),
     )
     version = _der_int(0)
     algid = _der_seq(_der_oid(_RSA_OID), _NULL)
@@ -182,6 +197,7 @@ def _der_octets(body: bytes) -> bytes:
 
 
 # --- PEM parsing ---------------------------------------------------------------
+
 
 def _pem_body(text: str, kind: str) -> bytes:
     lines = text.strip().splitlines()
@@ -237,15 +253,14 @@ def _der_enter(data: bytes, off: int) -> int:
 def parse_public_spki(der: bytes) -> tuple[int, int]:
     """Parse a SubjectPublicKeyInfo DER into (n, e)."""
     _der_expect(der, 0, 0x30, "SPKI SEQUENCE")
-    off = _der_enter(der, 0)                      # AlgorithmIdentifier
+    off = _der_enter(der, 0)  # AlgorithmIdentifier
     _der_expect(der, off, 0x30, "AlgorithmIdentifier")
-    off = _der_skip(der, off)                     # BIT STRING
+    off = _der_skip(der, off)  # BIT STRING
     _der_expect(der, off, 0x03, "BIT STRING")
-    blen = _der_read_len(der, off + 1)
     body = off + 1 + _der_header_len(der, off + 1)
     if der[body] != 0x00:
         raise ValueError("unexpected BIT STRING padding")
-    off = body + 1                                # RSAPublicKey SEQUENCE
+    off = body + 1  # RSAPublicKey SEQUENCE
     _der_expect(der, off, 0x30, "RSAPublicKey")
     off = _der_enter(der, off)
     n, off = _der_read_int(der, off)
@@ -276,6 +291,7 @@ def parse_private_pkcs8(text: str) -> tuple[int, int, int]:
 
 
 # --- RSA primitives and RSASSA-PSS -------------------------------------------
+
 
 def _emsa_pss_encode(msg: bytes, em_bits: int, salt: bytes, *, legacy=False) -> bytes:
     em_len = (em_bits + 7) // 8
@@ -328,7 +344,7 @@ def rsassa_pss_verify(n: int, e: int, msg: bytes, sig: bytes, *, legacy=False) -
         return False
     em = m.to_bytes(em_len, "big")
     excess = em_len * 8 - em_bits
-    masked_db, m_hash2, trailer = em[:-_HLEN - 1], em[-_HLEN - 1:-1], em[-1]
+    masked_db, m_hash2, trailer = em[: -_HLEN - 1], em[-_HLEN - 1 : -1], em[-1]
     if trailer != 0xBC:
         return False
     db_mask = _mgf1(m_hash2, em_len - _HLEN - 1)
@@ -349,7 +365,10 @@ def rsassa_pss_verify(n: int, e: int, msg: bytes, sig: bytes, *, legacy=False) -
 
 # --- AES-256-GCM (stdlib) -----------------------------------------------------
 
-def aes_gcm_encrypt(key: bytes, plaintext: bytes, aad: bytes = b"") -> tuple[bytes, bytes]:
+
+def aes_gcm_encrypt(
+    key: bytes, plaintext: bytes, aad: bytes = b""
+) -> tuple[bytes, bytes]:
     """Return (iv, ct||tag) using a fresh IV. Implemented over _GCM minimal."""
     iv = secrets.token_bytes(12)
     cipher = _Aes(key)
@@ -358,8 +377,9 @@ def aes_gcm_encrypt(key: bytes, plaintext: bytes, aad: bytes = b"") -> tuple[byt
     return iv, ct + tag
 
 
-def aes_gcm_decrypt(key: bytes, iv: bytes, ct_and_tag: bytes, aad: bytes = b"",
-                    *, legacy=False) -> bytes:
+def aes_gcm_decrypt(
+    key: bytes, iv: bytes, ct_and_tag: bytes, aad: bytes = b"", *, legacy=False
+) -> bytes:
     if len(iv) != 12 or len(ct_and_tag) < 16:
         raise ValueError("invalid record encoding")
     cipher = _Aes(key)
@@ -371,13 +391,19 @@ def aes_gcm_decrypt(key: bytes, iv: bytes, ct_and_tag: bytes, aad: bytes = b"",
 
 # --- RSA-OAEP-SHA256 -----------------------------------------------------------
 
+
 def rsa_oaep_encrypt(n: int, e: int, plaintext: bytes) -> bytes:
     k = (n.bit_length() + 7) // 8
     max_len = k - 2 * _HLEN - 2
     if len(plaintext) > max_len:
         raise ValueError("message too long")
     seed = secrets.token_bytes(_HLEN)
-    db = hashlib.sha256(b"").digest() + b"\x00" * (k - 2 * _HLEN - 2 - len(plaintext)) + b"\x01" + plaintext
+    db = (
+        hashlib.sha256(b"").digest()
+        + b"\x00" * (k - 2 * _HLEN - 2 - len(plaintext))
+        + b"\x01"
+        + plaintext
+    )
     db_mask = _mgf1(seed, k - _HLEN - 1)
     masked_db = bytes(a ^ b for a, b in zip(db, db_mask))
     seed_mask = _mgf1(masked_db, _HLEN)
@@ -405,6 +431,7 @@ def rsa_oaep_decrypt(n: int, d: int, ciphertext: bytes) -> bytes:
 # A compact AES implementation so the project stays pure-stdlib. Used only for
 # record payloads (KB-scale), where speed is irrelevant.
 
+
 class _Aes:
     def __init__(self, key: bytes):
         if len(key) not in (16, 24, 32):
@@ -427,25 +454,280 @@ class _Aes:
 
 
 _SBOX = [
-    0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
-    0xCA, 0x82, 0xC9, 0x7D, 0xFA, 0x59, 0x47, 0xF0, 0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0,
-    0xB7, 0xFD, 0x93, 0x26, 0x36, 0x3F, 0xF7, 0xCC, 0x34, 0xA5, 0xE5, 0xF1, 0x71, 0xD8, 0x31, 0x15,
-    0x04, 0xC7, 0x23, 0xC3, 0x18, 0x96, 0x05, 0x9A, 0x07, 0x12, 0x80, 0xE2, 0xEB, 0x27, 0xB2, 0x75,
-    0x09, 0x83, 0x2C, 0x1A, 0x1B, 0x6E, 0x5A, 0xA0, 0x52, 0x3B, 0xD6, 0xB3, 0x29, 0xE3, 0x2F, 0x84,
-    0x53, 0xD1, 0x00, 0xED, 0x20, 0xFC, 0xB1, 0x5B, 0x6A, 0xCB, 0xBE, 0x39, 0x4A, 0x4C, 0x58, 0xCF,
-    0xD0, 0xEF, 0xAA, 0xFB, 0x43, 0x4D, 0x33, 0x85, 0x45, 0xF9, 0x02, 0x7F, 0x50, 0x3C, 0x9F, 0xA8,
-    0x51, 0xA3, 0x40, 0x8F, 0x92, 0x9D, 0x38, 0xF5, 0xBC, 0xB6, 0xDA, 0x21, 0x10, 0xFF, 0xF3, 0xD2,
-    0xCD, 0x0C, 0x13, 0xEC, 0x5F, 0x97, 0x44, 0x17, 0xC4, 0xA7, 0x7E, 0x3D, 0x64, 0x5D, 0x19, 0x73,
-    0x60, 0x81, 0x4F, 0xDC, 0x22, 0x2A, 0x90, 0x88, 0x46, 0xEE, 0xB8, 0x14, 0xDE, 0x5E, 0x0B, 0xDB,
-    0xE0, 0x32, 0x3A, 0x0A, 0x49, 0x06, 0x24, 0x5C, 0xC2, 0xD3, 0xAC, 0x62, 0x91, 0x95, 0xE4, 0x79,
-    0xE7, 0xC8, 0x37, 0x6D, 0x8D, 0xD5, 0x4E, 0xA9, 0x6C, 0x56, 0xF4, 0xEA, 0x65, 0x7A, 0xAE, 0x08,
-    0xBA, 0x78, 0x25, 0x2E, 0x1C, 0xA6, 0xB4, 0xC6, 0xE8, 0xDD, 0x74, 0x1F, 0x4B, 0xBD, 0x8B, 0x8A,
-    0x70, 0x3E, 0xB5, 0x66, 0x48, 0x03, 0xF6, 0x0E, 0x61, 0x35, 0x57, 0xB9, 0x86, 0xC1, 0x1D, 0x9E,
-    0xE1, 0xF8, 0x98, 0x11, 0x69, 0xD9, 0x8E, 0x94, 0x9B, 0x1E, 0x87, 0xE9, 0xCE, 0x55, 0x28, 0xDF,
-    0x8C, 0xA1, 0x89, 0x0D, 0xBF, 0xE6, 0x42, 0x68, 0x41, 0x99, 0x2D, 0x0F, 0xB0, 0x54, 0xBB, 0x16,
+    0x63,
+    0x7C,
+    0x77,
+    0x7B,
+    0xF2,
+    0x6B,
+    0x6F,
+    0xC5,
+    0x30,
+    0x01,
+    0x67,
+    0x2B,
+    0xFE,
+    0xD7,
+    0xAB,
+    0x76,
+    0xCA,
+    0x82,
+    0xC9,
+    0x7D,
+    0xFA,
+    0x59,
+    0x47,
+    0xF0,
+    0xAD,
+    0xD4,
+    0xA2,
+    0xAF,
+    0x9C,
+    0xA4,
+    0x72,
+    0xC0,
+    0xB7,
+    0xFD,
+    0x93,
+    0x26,
+    0x36,
+    0x3F,
+    0xF7,
+    0xCC,
+    0x34,
+    0xA5,
+    0xE5,
+    0xF1,
+    0x71,
+    0xD8,
+    0x31,
+    0x15,
+    0x04,
+    0xC7,
+    0x23,
+    0xC3,
+    0x18,
+    0x96,
+    0x05,
+    0x9A,
+    0x07,
+    0x12,
+    0x80,
+    0xE2,
+    0xEB,
+    0x27,
+    0xB2,
+    0x75,
+    0x09,
+    0x83,
+    0x2C,
+    0x1A,
+    0x1B,
+    0x6E,
+    0x5A,
+    0xA0,
+    0x52,
+    0x3B,
+    0xD6,
+    0xB3,
+    0x29,
+    0xE3,
+    0x2F,
+    0x84,
+    0x53,
+    0xD1,
+    0x00,
+    0xED,
+    0x20,
+    0xFC,
+    0xB1,
+    0x5B,
+    0x6A,
+    0xCB,
+    0xBE,
+    0x39,
+    0x4A,
+    0x4C,
+    0x58,
+    0xCF,
+    0xD0,
+    0xEF,
+    0xAA,
+    0xFB,
+    0x43,
+    0x4D,
+    0x33,
+    0x85,
+    0x45,
+    0xF9,
+    0x02,
+    0x7F,
+    0x50,
+    0x3C,
+    0x9F,
+    0xA8,
+    0x51,
+    0xA3,
+    0x40,
+    0x8F,
+    0x92,
+    0x9D,
+    0x38,
+    0xF5,
+    0xBC,
+    0xB6,
+    0xDA,
+    0x21,
+    0x10,
+    0xFF,
+    0xF3,
+    0xD2,
+    0xCD,
+    0x0C,
+    0x13,
+    0xEC,
+    0x5F,
+    0x97,
+    0x44,
+    0x17,
+    0xC4,
+    0xA7,
+    0x7E,
+    0x3D,
+    0x64,
+    0x5D,
+    0x19,
+    0x73,
+    0x60,
+    0x81,
+    0x4F,
+    0xDC,
+    0x22,
+    0x2A,
+    0x90,
+    0x88,
+    0x46,
+    0xEE,
+    0xB8,
+    0x14,
+    0xDE,
+    0x5E,
+    0x0B,
+    0xDB,
+    0xE0,
+    0x32,
+    0x3A,
+    0x0A,
+    0x49,
+    0x06,
+    0x24,
+    0x5C,
+    0xC2,
+    0xD3,
+    0xAC,
+    0x62,
+    0x91,
+    0x95,
+    0xE4,
+    0x79,
+    0xE7,
+    0xC8,
+    0x37,
+    0x6D,
+    0x8D,
+    0xD5,
+    0x4E,
+    0xA9,
+    0x6C,
+    0x56,
+    0xF4,
+    0xEA,
+    0x65,
+    0x7A,
+    0xAE,
+    0x08,
+    0xBA,
+    0x78,
+    0x25,
+    0x2E,
+    0x1C,
+    0xA6,
+    0xB4,
+    0xC6,
+    0xE8,
+    0xDD,
+    0x74,
+    0x1F,
+    0x4B,
+    0xBD,
+    0x8B,
+    0x8A,
+    0x70,
+    0x3E,
+    0xB5,
+    0x66,
+    0x48,
+    0x03,
+    0xF6,
+    0x0E,
+    0x61,
+    0x35,
+    0x57,
+    0xB9,
+    0x86,
+    0xC1,
+    0x1D,
+    0x9E,
+    0xE1,
+    0xF8,
+    0x98,
+    0x11,
+    0x69,
+    0xD9,
+    0x8E,
+    0x94,
+    0x9B,
+    0x1E,
+    0x87,
+    0xE9,
+    0xCE,
+    0x55,
+    0x28,
+    0xDF,
+    0x8C,
+    0xA1,
+    0x89,
+    0x0D,
+    0xBF,
+    0xE6,
+    0x42,
+    0x68,
+    0x41,
+    0x99,
+    0x2D,
+    0x0F,
+    0xB0,
+    0x54,
+    0xBB,
+    0x16,
 ]
 
-_RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1B, 0x36, 0x6C, 0xD8, 0xAB, 0x4D]
+_RCON = [
+    0x01,
+    0x02,
+    0x04,
+    0x08,
+    0x10,
+    0x20,
+    0x40,
+    0x80,
+    0x1B,
+    0x36,
+    0x6C,
+    0xD8,
+    0xAB,
+    0x4D,
+]
 
 
 def _xtime(a: int) -> int:
@@ -453,7 +735,7 @@ def _xtime(a: int) -> int:
     return (a ^ 0x1B) & 0xFF if a & 0x100 else a
 
 
-def _expand_key(key: bytes, rounds: int) -> list[list[bytes]]:
+def _expand_key(key: bytes, rounds: int) -> list[bytes]:
     words = [list(key[i : i + 4]) for i in range(0, len(key), 4)]
     total = 4 * (rounds + 1)
     for i in range(len(words), total):
@@ -523,6 +805,7 @@ def _inc_counter(counter: bytearray) -> None:
 def _gcm_tag(cipher: _Aes, iv: bytes, ct: bytes, aad: bytes) -> bytes:
     # GHASH-based tag (pure-python multiplication for correctness over speed).
     h = int.from_bytes(cipher.encrypt_block(b"\x00" * 16), "big")
+
     def ghash(data: bytes) -> int:
         y = 0
         for i in range(0, len(data), 16):
@@ -530,12 +813,19 @@ def _gcm_tag(cipher: _Aes, iv: bytes, ct: bytes, aad: bytes) -> bytes:
             y ^= int.from_bytes(block, "big")
             y = _gf_mult(y, h)
         return y
+
     aad_len = len(aad)
     ct_len = len(ct)
+
     def pad(b):
         return b + bytes(-len(b) % 16)
 
-    s = ghash(pad(aad) + pad(ct) + (aad_len * 8).to_bytes(8, "big") + (ct_len * 8).to_bytes(8, "big"))
+    s = ghash(
+        pad(aad)
+        + pad(ct)
+        + (aad_len * 8).to_bytes(8, "big")
+        + (ct_len * 8).to_bytes(8, "big")
+    )
     j0 = int.from_bytes(iv + b"\x00" * 3 + b"\x01", "big")
     tag_mask = int.from_bytes(cipher.encrypt_block((j0).to_bytes(16, "big")), "big")
     return (s ^ tag_mask).to_bytes(16, "big")
@@ -555,6 +845,7 @@ def _gf_mult(x: int, y: int) -> int:
 
 # --- Sealed record API ---------------------------------------------------------
 
+
 def _canonical_for_signing(record: dict) -> bytes:
     core = {"v": record["v"], "enc": record["enc"]}
     # Phase: tamper-evident chain metadata, when present, is signed too.
@@ -571,8 +862,13 @@ def chain_hash(sealed: dict) -> str:
     ).hexdigest()
 
 
-def seal(record: dict, operator_pub: tuple[int, int], server_priv: tuple[int, int],
-         seq: int | None = None, prev: str | None = None) -> dict:
+def seal(
+    record: dict,
+    operator_pub: tuple[int, int],
+    server_priv: tuple[int, int],
+    seq: int | None = None,
+    prev: str | None = None,
+) -> dict:
     """Encrypt to the operator public key, sign with the server private key.
 
     ``operator_pub`` is (n, e) of the operator key; ``server_priv`` is
@@ -606,28 +902,40 @@ def verify_envelope(sealed: dict, server_pub: tuple[int, int]) -> None:
     version = sealed.get("v")
     if type(version) is not int or version not in (1, 2):
         raise ValueError("unsupported record version")
-    if (sealed["enc"]["alg"] != "RSA-OAEP-SHA256+A256GCM"
-            or sealed["sig"]["alg"] != "RSASSA-PSS-SHA256"
-            or sealed["sig"]["salt_len"] != _SALT_LEN):
+    if (
+        sealed["enc"]["alg"] != "RSA-OAEP-SHA256+A256GCM"
+        or sealed["sig"]["alg"] != "RSASSA-PSS-SHA256"
+        or sealed["sig"]["salt_len"] != _SALT_LEN
+    ):
         raise ValueError("unsupported envelope settings")
-    if not rsassa_pss_verify(server_pub[0], server_pub[1],
-                             _canonical_for_signing(sealed),
-                             unb64u(sealed["sig"]["value"]), legacy=version == 1):
+    if not rsassa_pss_verify(
+        server_pub[0],
+        server_pub[1],
+        _canonical_for_signing(sealed),
+        unb64u(sealed["sig"]["value"]),
+        legacy=version == 1,
+    ):
         raise ValueError("server signature invalid")
 
 
-def unseal(sealed: dict, operator_priv_n: int, operator_d: int,
-           server_pub: tuple[int, int]) -> dict:
+def unseal(
+    sealed: dict, operator_priv_n: int, operator_d: int, server_pub: tuple[int, int]
+) -> dict:
     """Verify the server signature, then decrypt with the operator private key.
 
     ``operator_priv_n`` is the operator's own modulus; ``server_pub`` is
     (n, e) of the server key. Returns the original record dict.
     """
     verify_envelope(sealed, server_pub)
-    key = rsa_oaep_decrypt(operator_priv_n, operator_d, unb64u(sealed["enc"]["wrapped_key"]))
+    key = rsa_oaep_decrypt(
+        operator_priv_n, operator_d, unb64u(sealed["enc"]["wrapped_key"])
+    )
     legacy = sealed["v"] == 1
-    plaintext = aes_gcm_decrypt(key, unb64u(sealed["enc"]["iv"]),
-                                unb64u(sealed["enc"]["ct"]),
-                                aad=b"artexpit-v1" if legacy else b"artexpit-v2",
-                                legacy=legacy)
+    plaintext = aes_gcm_decrypt(
+        key,
+        unb64u(sealed["enc"]["iv"]),
+        unb64u(sealed["enc"]["ct"]),
+        aad=b"artexpit-v1" if legacy else b"artexpit-v2",
+        legacy=legacy,
+    )
     return json.loads(plaintext)

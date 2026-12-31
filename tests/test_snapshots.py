@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 import test_accounts
+
 from artexpit import server
 
 
@@ -64,6 +65,7 @@ class Snapshots(unittest.TestCase):
         import os
         import subprocess
         import sys
+
         from artexpit import content
 
         current = server.Store(self.root, "west", content.model_for(self.cfg))

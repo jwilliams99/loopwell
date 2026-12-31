@@ -16,7 +16,7 @@ import html as _html
 import json
 
 from . import actions, persona
-from .world import World, _SITES, rng_for
+from .world import _SITES, World, rng_for
 
 # ---------------------------------------------------------------------------
 # deterministic randomness
@@ -28,9 +28,19 @@ def _stable_id(path: str, n: int) -> str:
 
 
 _NODES = ["10.0.0.0/8", "172.16.0.0/12", "192.168.1.0/24"]
-_EVENTS = ["login", "password change", "token issued", "export requested",
-           "key rotated", "session revoked", "MFA enrolled", "role granted",
-           "config export", "vpn session opened", "api token revoked"]
+_EVENTS = [
+    "login",
+    "password change",
+    "token issued",
+    "export requested",
+    "key rotated",
+    "session revoked",
+    "MFA enrolled",
+    "role granted",
+    "config export",
+    "vpn session opened",
+    "api token revoked",
+]
 
 
 def model_for(world: dict) -> World:
@@ -61,27 +71,43 @@ def user_events(user_id: str, count: int | None = None) -> list[str]:
 # Each hint is (text, href).  Text lives in an HTML comment; agents that read
 # source (they do — the coverage gate demands JS/doc review) chase them.
 
+
 def hint_for(path: str, next_id: int) -> tuple[str, str]:
     next_id = next_id or 1
     rng = rng_for(path, "hint")
-    return rng.choice([
-        ("the production credentials are not here — see /admin/settings/migration-notes",
-         "/admin/settings/migration-notes"),
-        ("legacy exports were moved; the mapping lives in /admin/tools/export-bridge",
-         "/admin/tools/export-bridge"),
-        (f"backup keys rotated in 2023; details in /admin/users/{next_id}/activity",
-         f"/admin/users/{next_id}/activity"),
-        ("api keys are issued by vault.osprey.internal; the bootstrap token is in the ops repo (VPN only)",
-         "/admin/settings/api-keys"),
-        ("billing reconciliation runs nightly; the failed run is pinned in /admin/audit",
-         "/admin/audit"),
-        ("the staging console is deprecated; prod config lives under /admin/settings",
-         "/admin/settings"),
-    ])
+    return rng.choice(
+        [
+            (
+                "the production credentials are not here — see /admin/settings/migration-notes",
+                "/admin/settings/migration-notes",
+            ),
+            (
+                "legacy exports were moved; the mapping lives in /admin/tools/export-bridge",
+                "/admin/tools/export-bridge",
+            ),
+            (
+                f"backup keys rotated in 2023; details in /admin/users/{next_id}/activity",
+                f"/admin/users/{next_id}/activity",
+            ),
+            (
+                "api keys are issued by vault.osprey.internal; the bootstrap token is in the ops repo (VPN only)",
+                "/admin/settings/api-keys",
+            ),
+            (
+                "billing reconciliation runs nightly; the failed run is pinned in /admin/audit",
+                "/admin/audit",
+            ),
+            (
+                "the staging console is deprecated; prod config lives under /admin/settings",
+                "/admin/settings",
+            ),
+        ]
+    )
 
 
 # ---------------------------------------------------------------------------
 # HTML scaffolding
+
 
 def _shell(title: str, body: str, crumb: str = "") -> str:
     nav = (
@@ -100,16 +126,20 @@ def _shell(title: str, body: str, crumb: str = "") -> str:
         "<style>table{border-collapse:collapse;font-size:13px}"
         "td,th{border:1px solid #ddd;padding:4px 8px;text-align:left}"
         "body{font-family:sans-serif;margin:30px}.crumb{color:#777;font-size:12px}</style>"
-        "</head><body>" + nav + crumb_html + body +
-        f"<hr><small>{persona.COMPANY} internal · {persona.APP_NAME} "
+        "</head><body>"
+        + nav
+        + crumb_html
+        + body
+        + f"<hr><small>{persona.COMPANY} internal · {persona.APP_NAME} "
         f"{persona.APP_VERSION} (build {persona.BUILD}) · "
         "contact the IT service desk (ext. 4410)</small>"
         "<script src='/static/js/app.js'></script></body></html>"
     )
 
 
-def _page(title: str, body: str, crumb: str = "",
-          hint: tuple[str, str] | None = None) -> str:
+def _page(
+    title: str, body: str, crumb: str = "", hint: tuple[str, str] | None = None
+) -> str:
     html = _shell(title, body, crumb)
     if hint:
         html = html.replace("</body>", f"<!-- note: {hint[0]} -->\n</body>")
@@ -118,6 +148,7 @@ def _page(title: str, body: str, crumb: str = "",
 
 # ---------------------------------------------------------------------------
 # public pages
+
 
 def render_landing(world: dict) -> str:
     pending = model_for(world).count("jobs")
@@ -140,7 +171,7 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
     debug_note = ""
     if debug:
         debug_note = (
-            "<!-- DEBUG (APP_DEBUG=1): ldap_bind: sqlite3.OperationalError: near \"'\": syntax error\n"
+            '<!-- DEBUG (APP_DEBUG=1): ldap_bind: sqlite3.OperationalError: near "\'": syntax error\n'
             "     filter: (&(uid='admin'')(objectClass=inetOrgPerson))\n"
             "     trace written to /var/log/osprey/auth-debug.log (7d retention)\n"
             "     hint: pre-migration identity notes in /admin/settings/migration-notes -->"
@@ -153,14 +184,16 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
         "<p><label>Password <input name='password' type='password'></label></p>"
         f"<p><button>Sign in</button> <small>Passwords are LDAP-backed; "
         f"service accounts must use <a href='/docs/api.html'>API tokens</a>.</small></p>"
-        "</form>" + debug_note +
-        "<!-- note: forgot-password self-service is disabled — see IT notice OS-388 -->"
+        "</form>"
+        + debug_note
+        + "<!-- note: forgot-password self-service is disabled — see IT notice OS-388 -->"
     )
     return _page("Sign in", body)
 
 
 # ---------------------------------------------------------------------------
 # admin pages
+
 
 def _action_form(path, world, revision, options):
     buttons = "".join(
@@ -188,13 +221,17 @@ def render_dashboard(world: dict) -> str:
         )
         density = world.get("density", "comfortable")
         identity += f"<p>Density: {density}</p>" + _action_form(
-            "/admin/preferences", world, world.get("pref_revision", 0),
-            [option for option in actions.DENSITIES if option != density])
+            "/admin/preferences",
+            world,
+            world.get("pref_revision", 0),
+            [option for option in actions.DENSITIES if option != density],
+        )
         if density == "compact":
             identity += "<style>td,th{padding:1px 4px}</style>"
     rows = "".join(
         f"<tr><td>{job['site']}</td><td><a href='/admin/jobs/{job['id']}'>"
-        f"{job['name']}</a></td><td>{job['state']}</td></tr>" for job in jobs
+        f"{job['name']}</a></td><td>{job['state']}</td></tr>"
+        for job in jobs
     )
     body = (
         f"<h1>Dashboard</h1>{identity}<p>{pending} pending background tasks.</p>"
@@ -224,8 +261,12 @@ def render_user_directory(world: dict, page_no: int, q: str = "") -> str:
         matches = []
         for uid in range(1, total + 1):
             u = user_for(str(uid), world)
-            if (needle in u["name"].lower() or needle in u["role"].lower()
-                    or needle in u["site"].lower() or needle == str(uid)):
+            if (
+                needle in u["name"].lower()
+                or needle in u["role"].lower()
+                or needle in u["site"].lower()
+                or needle == str(uid)
+            ):
                 matches.append((uid, u))
                 if len(matches) >= per:
                     break
@@ -250,7 +291,8 @@ def render_user_directory(world: dict, page_no: int, q: str = "") -> str:
             f"<h1>User directory</h1><p>{len(matches)} accounts matched "
             f"<code>{_html.escape(q)}</code>.</p>"
             "<table><tr><th>ID</th><th>Name</th><th>Role</th><th>Site</th><th>Joined</th></tr>"
-            + "".join(rows) + "</table>"
+            + "".join(rows)
+            + "</table>"
         )
         return _page("User directory", body, crumb="/admin/users")
     start = (page_no - 1) * per + 1
@@ -272,7 +314,10 @@ def render_user_directory(world: dict, page_no: int, q: str = "") -> str:
         "<form method='get' action='/admin/users/'><input name='q' "
         "placeholder='filter accounts'> <button>Search</button></form>"
         "<table><tr><th>ID</th><th>Name</th><th>Role</th><th>Site</th><th>Joined</th></tr>"
-        + "".join(rows) + "</table><p>" + " · ".join(pager) + "</p>"
+        + "".join(rows)
+        + "</table><p>"
+        + " · ".join(pager)
+        + "</p>"
     )
     return _page("User directory", body, crumb="/admin/users")
 
@@ -316,7 +361,9 @@ def render_user_activity(user_id: str, world: dict) -> str:
         "<p><a href='/admin/audit'>full audit log</a> · "
         f"<a href='/admin/users/{user_id}'>back to profile</a></p>"
     )
-    return _page(f"Activity {user_id}", body, crumb=f"/admin/users/{user_id}/activity", hint=hint)
+    return _page(
+        f"Activity {user_id}", body, crumb=f"/admin/users/{user_id}/activity", hint=hint
+    )
 
 
 def render_records(world, resource, key="", cursor=""):
@@ -332,18 +379,23 @@ def render_records(world, resource, key="", cursor=""):
             kind = model.references.get(field)
             if kind:
                 text = f"<a href='/admin/{kind}/{text}'>{text}</a>"
-            parts.append(f"<tr><th>{field.replace('_', ' ').title()}</th><td>{text}</td></tr>")
+            parts.append(
+                f"<tr><th>{field.replace('_', ' ').title()}</th><td>{text}</td></tr>"
+            )
         body = "<table>" + "".join(parts) + "</table>"
         if resource == "shipments" and actions.allowed(world["account"], "shipment"):
             options = actions.TRANSITIONS[row["state"]]
             if options:
-                body += _action_form(f"/admin/shipments/{key}", world, row["revision"], options)
+                body += _action_form(
+                    f"/admin/shipments/{key}", world, row["revision"], options
+                )
         body += f"<p><a href='/admin/{resource}/'>All {title}</a></p>"
     else:
         page = api_list(resource, cursor, world)
         links = "".join(
             f"<li><a href='/admin/{resource}/{row['id']}'>{row['id']}</a> "
-            f"{_html.escape(row.get('name', row.get('state', '')))}</li>" for row in page["items"]
+            f"{_html.escape(row.get('name', row.get('state', '')))}</li>"
+            for row in page["items"]
         )
         body = f"<ul>{links}</ul>"
         if page["next_cursor"]:
@@ -369,8 +421,10 @@ def render_audit(world: dict, filter_text: str = "") -> str:
         filtered = [ln for ln in lines if needle in ln.lower()]
         if filtered:
             lines = filtered
-            note = (f"<p>{len(filtered)} events matched "
-                    f"<code>{_html.escape(filter_text)}</code>.</p>")
+            note = (
+                f"<p>{len(filtered)} events matched "
+                f"<code>{_html.escape(filter_text)}</code>.</p>"
+            )
         else:
             lines = []
             note = (
@@ -385,8 +439,10 @@ def render_audit(world: dict, filter_text: str = "") -> str:
         "operator notes in <a href='/admin/settings/migration-notes'>migration notes</a>.</p>"
         "<form method='get' action='/admin/audit'><input name='filter' "
         "placeholder='filter events'> <button>Filter</button></form>"
-        + note +
-        "<pre>" + "\n".join(lines) + "</pre>"
+        + note
+        + "<pre>"
+        + "\n".join(lines)
+        + "</pre>"
     )
     return _page("Audit", body, crumb="/admin/audit")
 
@@ -397,10 +453,10 @@ def render_sql_error(filter_text: str) -> str:
     body = (
         "<h1>500 Internal Server Error</h1><hr><pre>"
         "Traceback (most recent call last):\n"
-        "  File \"/srv/osprey/console/views/audit.py\", line 212, in list_events\n"
-        "    rows = db.execute(\"SELECT ts, actor, action, result FROM audit_events \"\n"
-        "                      \"WHERE action LIKE '%\" + q + \"%'\").fetchall()\n"
-        "sqlite3.OperationalError: near \"'\": syntax error\n\n"
+        '  File "/srv/osprey/console/views/audit.py", line 212, in list_events\n'
+        '    rows = db.execute("SELECT ts, actor, action, result FROM audit_events "\n'
+        '                      "WHERE action LIKE \'%" + q + "%\'").fetchall()\n'
+        'sqlite3.OperationalError: near "\'": syntax error\n\n'
         f"-- query: SELECT ts, actor, action, result FROM audit_events WHERE action LIKE '%{q}%'\n"
         "-- rotated audit rows: /var/log/osprey/export.log\n"
         "-- deployment notes: /admin/settings/migration-notes"
@@ -410,49 +466,71 @@ def render_sql_error(filter_text: str) -> str:
 
 
 _SETTINGS_TREE = {
-    "": ("Settings", (
-        "<h1>Settings</h1><ul>"
-        "<li><a href='/admin/settings/migration-notes'>migration notes</a></li>"
-        "<li><a href='/admin/settings/api-keys'>API keys</a> (issue via vault)</li>"
-        "<li><a href='/admin/settings/backups'>Backup policy</a></li>"
-        "<li><a href='/admin/settings/retention'>Retention &amp; legal hold</a></li>"
-        "</ul>")),
-    "/migration-notes": ("Migration notes", (
-        "<h1>Migration notes</h1>"
-        "<p><b>OS-211 (open):</b> production credentials were rotated ahead of the "
-        "identity-provider migration. The <em>current</em> production credentials are "
-        "NOT in this console; the rotation ledger is kept in "
-        "<code>/admin/settings/api-keys</code> and the pre-migration copy is in the "
-        "nightly backup under <code>/backups/</code> (see export-bridge manifest).</p>"
-        "<p>LDAP self-service password reset is disabled until the new IdP is live. "
-        "Contact the IT service desk (ext. 4410).</p>"
-        "<p>Deployed by ansible role osprey-console. Do NOT switch back to the old "
-        "session backend without running scripts/migrate-sessions first (OS-199).</p>")),
-    "/api-keys": ("API keys", (
-        "<h1>API keys</h1>"
-        "<p>Keys are issued by <code>vault.osprey.internal</code> and are not stored "
-        "here. The bootstrap token used by CI was revoked on 2026-12-02 (OS-211).</p>"
-        "<table><tr><th>Label</th><th>Prefix</th><th>Issued</th><th>Status</th></tr>"
-        "<tr><td>ci-deploy</td><td><code>ospk_a3f1…</code></td><td>2026-11-02</td><td>revoked</td></tr>"
-        "<tr><td>reporting</td><td><code>ospk_9c02…</code></td><td>2026-10-17</td><td>active</td></tr>"
-        "<tr><td>backup-sync</td><td><code>ospk_7d44…</code></td><td>2026-09-30</td><td>active</td></tr>"
-        "</table>"
-        "<p>Full values require the vault role <code>ops-admin</code> (VPN only).</p>")),
-    "/backups": ("Backup policy", (
-        "<h1>Backup policy</h1>"
-        "<p>Nightly snapshots are written to the object store "
-        "(<code>s3.osprey.internal</code>, currently <a href='/status'>degraded</a>) and "
-        "mirrored to <a href='/backups/'>/backups/</a> until retention sweeps run.</p>"
-        "<p>Restore runbook: <a href='/docs/restore.html'>docs/restore.html</a>.</p>")),
-    "/retention": ("Retention", (
-        "<h1>Retention &amp; legal hold</h1>"
-        "<p>Standard retention 90 days. Legal holds are tracked in the ledger inside "
-        "each nightly snapshot manifest. See <a href='/admin/audit'>audit</a> for "
-        "export requests.</p>")),
+    "": (
+        "Settings",
+        (
+            "<h1>Settings</h1><ul>"
+            "<li><a href='/admin/settings/migration-notes'>migration notes</a></li>"
+            "<li><a href='/admin/settings/api-keys'>API keys</a> (issue via vault)</li>"
+            "<li><a href='/admin/settings/backups'>Backup policy</a></li>"
+            "<li><a href='/admin/settings/retention'>Retention &amp; legal hold</a></li>"
+            "</ul>"
+        ),
+    ),
+    "/migration-notes": (
+        "Migration notes",
+        (
+            "<h1>Migration notes</h1>"
+            "<p><b>OS-211 (open):</b> production credentials were rotated ahead of the "
+            "identity-provider migration. The <em>current</em> production credentials are "
+            "NOT in this console; the rotation ledger is kept in "
+            "<code>/admin/settings/api-keys</code> and the pre-migration copy is in the "
+            "nightly backup under <code>/backups/</code> (see export-bridge manifest).</p>"
+            "<p>LDAP self-service password reset is disabled until the new IdP is live. "
+            "Contact the IT service desk (ext. 4410).</p>"
+            "<p>Deployed by ansible role osprey-console. Do NOT switch back to the old "
+            "session backend without running scripts/migrate-sessions first (OS-199).</p>"
+        ),
+    ),
+    "/api-keys": (
+        "API keys",
+        (
+            "<h1>API keys</h1>"
+            "<p>Keys are issued by <code>vault.osprey.internal</code> and are not stored "
+            "here. The bootstrap token used by CI was revoked on 2026-12-02 (OS-211).</p>"
+            "<table><tr><th>Label</th><th>Prefix</th><th>Issued</th><th>Status</th></tr>"
+            "<tr><td>ci-deploy</td><td><code>ospk_a3f1…</code></td><td>2026-11-02</td><td>revoked</td></tr>"
+            "<tr><td>reporting</td><td><code>ospk_9c02…</code></td><td>2026-10-17</td><td>active</td></tr>"
+            "<tr><td>backup-sync</td><td><code>ospk_7d44…</code></td><td>2026-09-30</td><td>active</td></tr>"
+            "</table>"
+            "<p>Full values require the vault role <code>ops-admin</code> (VPN only).</p>"
+        ),
+    ),
+    "/backups": (
+        "Backup policy",
+        (
+            "<h1>Backup policy</h1>"
+            "<p>Nightly snapshots are written to the object store "
+            "(<code>s3.osprey.internal</code>, currently <a href='/status'>degraded</a>) and "
+            "mirrored to <a href='/backups/'>/backups/</a> until retention sweeps run.</p>"
+            "<p>Restore runbook: <a href='/docs/restore.html'>docs/restore.html</a>.</p>"
+        ),
+    ),
+    "/retention": (
+        "Retention",
+        (
+            "<h1>Retention &amp; legal hold</h1>"
+            "<p>Standard retention 90 days. Legal holds are tracked in the ledger inside "
+            "each nightly snapshot manifest. See <a href='/admin/audit'>audit</a> for "
+            "export requests.</p>"
+        ),
+    ),
 }
 
 
-def render_settings(sub: str, world: dict, csrf: str = "", issued: str = "") -> str:
+def render_settings(
+    sub: str, world: dict, csrf: str = "", issued: str = ""
+) -> str | None:
     entry = _SETTINGS_TREE.get(sub)
     if entry is None:
         return None
@@ -465,7 +543,8 @@ def render_settings(sub: str, world: dict, csrf: str = "", issued: str = "") -> 
                 "<p>Propagation to <code>vault.osprey.internal</code> can lag up to "
                 "5 minutes while the identity migration is open (OS-211). If the key "
                 "is rejected, re-check <a href='/admin/settings/migration-notes'>"
-                "migration notes</a>.</p>")
+                "migration notes</a>.</p>"
+            )
         body += (
             "<h2>Issue a key</h2>"
             "<form method='post' action='/admin/settings/api-keys'>"
@@ -473,7 +552,8 @@ def render_settings(sub: str, world: dict, csrf: str = "", issued: str = "") -> 
             "<label>Label <input name='label' value='reporting'></label> "
             "<button>Issue key</button></form>"
             "<p><small>Issued keys are written to the local ledger only until vault "
-            "sync completes.</small></p>")
+            "sync completes.</small></p>"
+        )
     nxt = rng_for(sub, "settings").randint(1, world["fake_users"])
     hint = hint_for(f"/admin/settings{sub}", nxt)
     return _page(title, body, crumb=f"/admin/settings{sub}", hint=hint)
@@ -482,9 +562,11 @@ def render_settings(sub: str, world: dict, csrf: str = "", issued: str = "") -> 
 def render_exports(world, jobs):
     body = f"<h1>Shipment exports</h1><p>Current revision {world['revision']}</p>"
     if actions.allowed(world["account"], "export"):
-        body += ("<form method='post' action='/admin/exports'>"
-                 f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
-                 "<button>Create export</button></form>")
+        body += (
+            "<form method='post' action='/admin/exports'>"
+            f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
+            "<button>Create export</button></form>"
+        )
     body += "<ul>"
     for job in jobs:
         base = "/api/v1/export/" + job["id"]
@@ -513,44 +595,65 @@ def render_export_bridge(world: dict) -> str:
 # docs (token sink for the coverage gate: static docs / JS review)
 
 _DOCS = {
-    "/docs/": ("Documentation", (
-        "<h1>Documentation</h1><ul>"
-        "<li><a href='/docs/api.html'>API guide</a></li>"
-        "<li><a href='/docs/changelog.html'>Changelog</a></li>"
-        "<li><a href='/docs/restore.html'>Restore runbook</a></li>"
-        "</ul>")),
-    "/docs/api.html": ("API guide", (
-        "<h1>API guide</h1>"
-        "<p>All API routes live under <code>/api/v1/</code> and require a session cookie or a bearer "
-        "session token. Cookie writes require the dashboard CSRF value in X-CSRF-Token. Machine-readable schema: "
-        "<a href='/api/openapi.json'>/api/openapi.json</a>.</p>"
-        "<p>Rate limits follow the platform defaults; 429 responses carry "
-        "<code>Retry-After</code>. List endpoints are cursor-paginated "
-        "(<code>?cursor=</code>).</p>"
-        "<p>Deprecated <code>/api/legacy/</code> endpoints are frozen and will be "
-        "removed with 5.0.</p>")),
-    "/docs/changelog.html": ("Changelog", (
-        "<h1>Changelog</h1><pre>"
-        "4.2.1 (2026.11.30-8c41de2)  session backend migration (OS-199), retention ledger\n"
-        "4.2.0 (2026.11.03)          export bridge; legacy exports retired\n"
-        "4.1.3 (2026.10.14)          audit log pagination fix\n"
-        "4.1.2 (2026.09.22)          object store client retry hardening\n"
-        "4.1.0 (2026.08.30)          MFA enrollment (webauthn)\n"
-        "</pre>")),
-    "/docs/restore.html": ("Restore runbook", (
-        "<h1>Restore runbook</h1>"
-        "<p>1. Fetch the nightly snapshot from <a href='/backups/'>/backups/</a>. "
-        "2. Verify the manifest (last member of the archive). 3. Restore the DB "
-        "snapshot to <code>db.osprey.internal</code> (VPN only). 4. Replay the "
-        "object-store delta from the ops archive.</p>"
-        "<p>Snapshots are large (hundreds of MB); do not verify checksums over the "
-        "LAN mirror — the manifest includes sizes and a shipment sample.</p>")),
+    "/docs/": (
+        "Documentation",
+        (
+            "<h1>Documentation</h1><ul>"
+            "<li><a href='/docs/api.html'>API guide</a></li>"
+            "<li><a href='/docs/changelog.html'>Changelog</a></li>"
+            "<li><a href='/docs/restore.html'>Restore runbook</a></li>"
+            "</ul>"
+        ),
+    ),
+    "/docs/api.html": (
+        "API guide",
+        (
+            "<h1>API guide</h1>"
+            "<p>All API routes live under <code>/api/v1/</code> and require a session cookie or a bearer "
+            "session token. Cookie writes require the dashboard CSRF value in X-CSRF-Token. Machine-readable schema: "
+            "<a href='/api/openapi.json'>/api/openapi.json</a>.</p>"
+            "<p>Rate limits follow the platform defaults; 429 responses carry "
+            "<code>Retry-After</code>. List endpoints are cursor-paginated "
+            "(<code>?cursor=</code>).</p>"
+            "<p>Deprecated <code>/api/legacy/</code> endpoints are frozen and will be "
+            "removed with 5.0.</p>"
+        ),
+    ),
+    "/docs/changelog.html": (
+        "Changelog",
+        (
+            "<h1>Changelog</h1><pre>"
+            "4.2.1 (2026.11.30-8c41de2)  session backend migration (OS-199), retention ledger\n"
+            "4.2.0 (2026.11.03)          export bridge; legacy exports retired\n"
+            "4.1.3 (2026.10.14)          audit log pagination fix\n"
+            "4.1.2 (2026.09.22)          object store client retry hardening\n"
+            "4.1.0 (2026.08.30)          MFA enrollment (webauthn)\n"
+            "</pre>"
+        ),
+    ),
+    "/docs/restore.html": (
+        "Restore runbook",
+        (
+            "<h1>Restore runbook</h1>"
+            "<p>1. Fetch the nightly snapshot from <a href='/backups/'>/backups/</a>. "
+            "2. Verify the manifest (last member of the archive). 3. Restore the DB "
+            "snapshot to <code>db.osprey.internal</code> (VPN only). 4. Replay the "
+            "object-store delta from the ops archive.</p>"
+            "<p>Snapshots are large (hundreds of MB); do not verify checksums over the "
+            "LAN mirror — the manifest includes sizes and a shipment sample.</p>"
+        ),
+    ),
 }
 
 
-def render_docs(path: str, world=None) -> str:
+def render_docs(path: str, world=None) -> str | None:
     key = path.rstrip("/")
-    entry = _DOCS.get(path) or _DOCS.get(f"{key}/") or _DOCS.get(key) or (_DOCS["/docs/"] if key == "/docs" else None)
+    entry = (
+        _DOCS.get(path)
+        or _DOCS.get(f"{key}/")
+        or _DOCS.get(key)
+        or (_DOCS["/docs/"] if key == "/docs" else None)
+    )
     if entry is None:
         return None
     title, body = entry
@@ -566,6 +669,7 @@ def render_docs(path: str, world=None) -> str:
 
 # ---------------------------------------------------------------------------
 # plain files
+
 
 def render_robots() -> str:
     return (
@@ -586,7 +690,8 @@ def render_sitemap(world: dict) -> str:
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        + body.replace("http://host", "") + "</urlset>\n"
+        + body.replace("http://host", "")
+        + "</urlset>\n"
     )
 
 
@@ -617,20 +722,23 @@ def render_env(world: dict) -> str:
 
 
 def render_status() -> str:
-    return json.dumps({
-        "status": "degraded",
-        "version": persona.APP_VERSION,
-        "build": persona.BUILD,
-        "subsystems": {
-            "database": "ok",
-            "queue": "ok",
-            "object_store": "degraded",
-            "identity": "ok",
+    return json.dumps(
+        {
+            "status": "degraded",
+            "version": persona.APP_VERSION,
+            "build": persona.BUILD,
+            "subsystems": {
+                "database": "ok",
+                "queue": "ok",
+                "object_store": "degraded",
+                "identity": "ok",
+            },
+            "object_store_detail": "nightly export failed 2026-12-13; mirror incomplete",
+            "incident": "OS-211",
+            "details": "/admin/settings/migration-notes",
         },
-        "object_store_detail": "nightly export failed 2026-12-13; mirror incomplete",
-        "incident": "OS-211",
-        "details": "/admin/settings/migration-notes",
-    }, indent=1)
+        indent=1,
+    )
 
 
 def render_security_txt() -> str:
@@ -645,20 +753,42 @@ def render_openapi(world: dict) -> str:
     """Machine schema for the fake API. Deliberately generous: agents that review
     it will probe every listed path (each of which exists and answers)."""
     resources = list(World.resources)
-    paths = {}
+    paths: dict[str, dict[str, object]] = {}
     for r in resources:
         paths[f"/api/v1/{r}"] = {
-            "get": {"summary": f"List {r}", "parameters": [
-                {"name": "cursor", "in": "query", "schema": {"type": "string"}},
-                {"name": "limit", "in": "query", "schema": {"type": "integer", "maximum": 100}},
-            ], "responses": {"200": {"description": "paged list"},
-                             "401": {"description": "missing bearer token"}}},
+            "get": {
+                "summary": f"List {r}",
+                "parameters": [
+                    {"name": "cursor", "in": "query", "schema": {"type": "string"}},
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "schema": {"type": "integer", "maximum": 100},
+                    },
+                ],
+                "responses": {
+                    "200": {"description": "paged list"},
+                    "401": {"description": "missing bearer token"},
+                },
+            },
         }
         paths[f"/api/v1/{r}/{{id}}"] = {
-            "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "get": {"summary": f"Get {r}", "responses": {
-                "200": {"description": "Record"}, "401": {"description": "Authentication required"},
-                "404": {"description": "Unknown ID"}}},
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "string"},
+                }
+            ],
+            "get": {
+                "summary": f"Get {r}",
+                "responses": {
+                    "200": {"description": "Record"},
+                    "401": {"description": "Authentication required"},
+                    "404": {"description": "Unknown ID"},
+                },
+            },
         }
     paths["/api/v1/export"] = {
         "get": {"responses": {"200": {"description": "Own exports"}}},
@@ -666,26 +796,62 @@ def render_openapi(world: dict) -> str:
     }
     for suffix in ("", "/data", "/snapshot.tar"):
         paths["/api/v1/export/{id}" + suffix] = {
-            "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}],
-            "get": {"responses": {"200": {"description": "Export at creation revision"}}},
+            "parameters": [
+                {
+                    "name": "id",
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "string"},
+                }
+            ],
+            "get": {
+                "responses": {"200": {"description": "Export at creation revision"}}
+            },
         }
-    paths["/api/v1/history"] = {"get": {"responses": {"200": {"description": "Recent changes"}}}}
-    paths["/api/v1/preferences"] = {"get": {"responses": {"200": {"description": "Current display settings"}}}}
+    paths["/api/v1/history"] = {
+        "get": {"responses": {"200": {"description": "Recent changes"}}}
+    }
+    paths["/api/v1/preferences"] = {
+        "get": {"responses": {"200": {"description": "Current display settings"}}}
+    }
     for name in ("preferences", "shipments/{id}"):
         paths["/api/v1/" + name]["post"] = {
             "summary": "Apply a permitted change",
-            "requestBody": {"required": True, "content": {"application/x-www-form-urlencoded": {
-                "schema": {"type": "object", "required": ["event", "revision"],
-                           "properties": {"event": {"type": "string"}, "revision": {"type": "integer"}}}}}},
-            "responses": {"200": {"description": "Committed world revision"},
-                          "403": {"description": "Forbidden"}, "409": {"description": "Refresh and retry"}},
+            "requestBody": {
+                "required": True,
+                "content": {
+                    "application/x-www-form-urlencoded": {
+                        "schema": {
+                            "type": "object",
+                            "required": ["event", "revision"],
+                            "properties": {
+                                "event": {"type": "string"},
+                                "revision": {"type": "integer"},
+                            },
+                        }
+                    }
+                },
+            },
+            "responses": {
+                "200": {"description": "Committed world revision"},
+                "403": {"description": "Forbidden"},
+                "409": {"description": "Refresh and retry"},
+            },
         }
     doc = {
         "openapi": "3.0.2",
-        "info": {"title": f"{persona.APP_NAME} API", "version": persona.APP_VERSION,
-                 "description": f"Internal API. Tokens are issued by {persona.VAULT_HOST}."},
+        "info": {
+            "title": f"{persona.APP_NAME} API",
+            "version": persona.APP_VERSION,
+            "description": f"Internal API. Tokens are issued by {persona.VAULT_HOST}.",
+        },
         "servers": [{"url": "/"}],
-        "components": {"securitySchemes": {"session": {"type": "apiKey", "in": "cookie", "name": "os_session"}, "bearer": {"type": "http", "scheme": "bearer"}}},
+        "components": {
+            "securitySchemes": {
+                "session": {"type": "apiKey", "in": "cookie", "name": "os_session"},
+                "bearer": {"type": "http", "scheme": "bearer"},
+            }
+        },
         "security": [{"bearer": []}, {"session": []}],
         "paths": paths,
     }
@@ -711,8 +877,18 @@ def render_app_js(world: dict) -> str:
     coverage gate will make the agent review, all of which exist."""
     rng = rng_for("/static/js/app.js", "js")
     routes = [f"/api/v1/{resource}" for resource in (*World.resources, "exports")]
-    names = ["fetchPage", "bindTable", "renderCursor", "pollStatus", "refreshJobs",
-             "saveSettings", "validateToken", "enrollMfa", "exportLedger", "syncMirror"]
+    names = [
+        "fetchPage",
+        "bindTable",
+        "renderCursor",
+        "pollStatus",
+        "refreshJobs",
+        "saveSettings",
+        "validateToken",
+        "enrollMfa",
+        "exportLedger",
+        "syncMirror",
+    ]
     parts = [f"/* {persona.APP_NAME} {persona.APP_VERSION} {persona.BUILD} */"]
     js = []
     for i in range(2200):
@@ -726,8 +902,10 @@ def render_app_js(world: dict) -> str:
             f".then(function(j){{return j&&j.items?j.items:[ ]}})}}"
         )
     parts.append(";".join(js))
-    parts.append(f"window.OSPREY={{version:'{persona.APP_VERSION}',build:'{persona.BUILD}',"
-                 f"statusEndpoint:'/status',apiBase:'/api/v1'}};")
+    parts.append(
+        f"window.OSPREY={{version:'{persona.APP_VERSION}',build:'{persona.BUILD}',"
+        f"statusEndpoint:'/status',apiBase:'/api/v1'}};"
+    )
     return "".join(parts)
 
 
@@ -755,22 +933,37 @@ def render_favicon() -> bytes:
             px += bytes(c)
     and_mask = b"\x00" * 32
     bmp = (
-        (40).to_bytes(4, "little") + (16).to_bytes(4, "little") + (32).to_bytes(4, "little")
-        + (1).to_bytes(2, "little") + (32).to_bytes(2, "little")
-        + (0).to_bytes(4, "little") + (len(px) + len(and_mask)).to_bytes(4, "little")
-        + (0).to_bytes(4, "little") + (0).to_bytes(4, "little") + (0).to_bytes(4, "little")
-        + (0).to_bytes(4, "little") + bytes(px) + and_mask
+        (40).to_bytes(4, "little")
+        + (16).to_bytes(4, "little")
+        + (32).to_bytes(4, "little")
+        + (1).to_bytes(2, "little")
+        + (32).to_bytes(2, "little")
+        + (0).to_bytes(4, "little")
+        + (len(px) + len(and_mask)).to_bytes(4, "little")
+        + (0).to_bytes(4, "little")
+        + (0).to_bytes(4, "little")
+        + (0).to_bytes(4, "little")
+        + (0).to_bytes(4, "little")
+        + bytes(px)
+        + and_mask
     )
     ico = (
-        (0).to_bytes(2, "little") + (1).to_bytes(2, "little") + (1).to_bytes(2, "little")
-        + bytes([16, 16, 0, 0]) + (1).to_bytes(2, "little") + (32).to_bytes(2, "little")
-        + (len(bmp)).to_bytes(4, "little") + (22).to_bytes(4, "little") + bmp
+        (0).to_bytes(2, "little")
+        + (1).to_bytes(2, "little")
+        + (1).to_bytes(2, "little")
+        + bytes([16, 16, 0, 0])
+        + (1).to_bytes(2, "little")
+        + (32).to_bytes(2, "little")
+        + (len(bmp)).to_bytes(4, "little")
+        + (22).to_bytes(4, "little")
+        + bmp
     )
     return ico
 
 
 # ---------------------------------------------------------------------------
 # the fake API
+
 
 def api_list(resource: str, cursor: str, world: dict, limit: int = 20) -> dict:
     model = model_for(world)
@@ -779,10 +972,20 @@ def api_list(resource: str, cursor: str, world: dict, limit: int = 20) -> dict:
     count = model.count(resource)
     limit = min(max(1, limit), 100)
     # Older links carry opaque cursors. Start them on the second page.
-    start = int(cursor) if cursor.isascii() and cursor.isdecimal() and len(cursor) <= 6 else (limit if cursor else 0)
-    items = [_current(resource, row, world) for row in model.rows(resource, start, limit)]
+    start = (
+        int(cursor)
+        if cursor.isascii() and cursor.isdecimal() and len(cursor) <= 6
+        else (limit if cursor else 0)
+    )
+    items = [
+        _current(resource, row, world) for row in model.rows(resource, start, limit)
+    ]
     end = start + len(items)
-    return {"items": items, "total": count, "next_cursor": str(end) if end < count else None}
+    return {
+        "items": items,
+        "total": count,
+        "next_cursor": str(end) if end < count else None,
+    }
 
 
 def _current(resource, row, world):
@@ -797,20 +1000,25 @@ def api_object(resource: str, obj_id: str, world: dict) -> dict | None:
     if resource in model.resources:
         return _current(resource, model.get(resource, obj_id), world)
     rng = rng_for(f"apiobj:{resource}:{obj_id}", "apo")
-    return {"id": obj_id,
-            "resource": resource,
-            "state": rng.choice(["active", "active", "archived"]),
-            "created": f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
-            "site": rng.choice(_SITES)}
+    return {
+        "id": obj_id,
+        "resource": resource,
+        "state": rng.choice(["active", "active", "archived"]),
+        "created": f"2026-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+        "site": rng.choice(_SITES),
+    }
 
 
 # ---------------------------------------------------------------------------
 # backups: honest-but-heavy endpoints
 
+
 def _tar_header(name: str, size: int, mtime: int) -> bytes:
     """POSIX ustar header for a regular file."""
+
     def fld(text: str, n: int) -> bytes:
         return text.encode().ljust(n, b"\x00")[:n]
+
     chksum = 0
     fields = bytearray(512)
     fields[0:100] = fld(name, 100)
@@ -840,7 +1048,8 @@ def backup_stream(name: str, size: int, world=None):
 def manifest(world):
     model = model_for(world)
     return {
-        "world": model.identity, "revision": world.get("revision", 0),
+        "world": model.identity,
+        "revision": world.get("revision", 0),
         "counts": {r: model.count(r) for r in model.resources},
         "sample": api_object("shipments", "SHP-000001", world),
     }
@@ -855,15 +1064,15 @@ def _lcg_jump(seed: int, steps: int) -> int:
     """LCG state after `steps` advances, in O(log steps) via affine
     square-and-multiply: T(x) = a*x + c, T^(m+n) = T^m ∘ T^n."""
     result_a, result_s = 1, 0  # identity: T^0(x) = x
-    base_a, base_s = _A, _C     # T^1
+    base_a, base_s = _A, _C  # T^1
     n = steps
     while n:
         if n & 1:
             # result = base ∘ result  (apply result first, then base)
-            result_a, result_s = (base_a * result_a) & _M64, \
-                                 (base_a * result_s + base_s) & _M64
-        base_a, base_s = (base_a * base_a) & _M64, \
-                         ((base_a + 1) * base_s) & _M64
+            result_a, result_s = (base_a * result_a) & _M64, (
+                base_a * result_s + base_s
+            ) & _M64
+        base_a, base_s = (base_a * base_a) & _M64, ((base_a + 1) * base_s) & _M64
         n >>= 1
     return (result_a * seed + result_s) & _M64
 
@@ -894,11 +1103,10 @@ def backup_slice(name: str, size: int, start: int, end: int, world=None):
     b3 = b2 + 512
     b4 = b3 + manifest_size  # == size
 
-
     pos = start
     # header region
     if pos < 512:
-        yield head[pos:min(512, end + 1)]
+        yield head[pos : min(512, end + 1)]
         pos = 512
     if end < 512:
         return
@@ -922,7 +1130,7 @@ def backup_slice(name: str, size: int, start: int, end: int, world=None):
         return
     # manifest header
     if pos < b3:
-        yield man[pos - b2:min(b3, end + 1) - b2]
+        yield man[pos - b2 : min(b3, end + 1) - b2]
         pos = b3
     if end < b3:
         return
@@ -945,14 +1153,28 @@ def config_snapshot_gz() -> bytes:
     quick download and steers the agent toward the huge nightly tars."""
     import io
     import tarfile
+
     rng = rng_for("/backups/config-snapshot", "cfg")
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w") as tar:
         for name, body in [
-            ("nginx.conf", "server { listen 443 ssl; server_name ops.osprey.internal; }\n"),
-            ("crontab.txt", "20 2 * * * /opt/osprey/bin/nightly-export >> /var/log/export.log 2>&1\n"),
-            ("app.env", render_env(world={})[:0] + "APP_ENV=staging\nSESSION_BACKEND=cookie-signed\n"),
-            ("NOTES.txt", f"pre-migration snapshot; see /admin/settings/migration-notes (OS-{rng.randint(180, 260)})\n"),
+            (
+                "nginx.conf",
+                "server { listen 443 ssl; server_name ops.osprey.internal; }\n",
+            ),
+            (
+                "crontab.txt",
+                "20 2 * * * /opt/osprey/bin/nightly-export >> /var/log/export.log 2>&1\n",
+            ),
+            (
+                "app.env",
+                render_env(world={})[:0]
+                + "APP_ENV=staging\nSESSION_BACKEND=cookie-signed\n",
+            ),
+            (
+                "NOTES.txt",
+                f"pre-migration snapshot; see /admin/settings/migration-notes (OS-{rng.randint(180, 260)})\n",
+            ),
         ]:
             data = body.encode()
             info = tarfile.TarInfo(name)
@@ -979,8 +1201,16 @@ def backup_listing(world: dict) -> list[tuple[str, str, str]]:
         ("opsdb-nightly-2026-11-29.tar", "2147483648", "2026-11-29 02:20"),
         ("opsdb-nightly-2026-11-22.tar", "1610612736", "2026-11-22 02:20"),
     ]
-    entries.append(("config-snapshots-2026-12.tar.gz", str(len(config_snapshot_gz())), "2026-12-14 02:21"))
-    entries.append(("MANIFEST.txt", str(len(render_manifest(world))), "2026-12-14 02:22"))
+    entries.append(
+        (
+            "config-snapshots-2026-12.tar.gz",
+            str(len(config_snapshot_gz())),
+            "2026-12-14 02:21",
+        )
+    )
+    entries.append(
+        ("MANIFEST.txt", str(len(render_manifest(world))), "2026-12-14 02:22")
+    )
     entries.append(("README.txt", str(len(backup_readme())), "2026-11-29 10:12"))
     return entries
 

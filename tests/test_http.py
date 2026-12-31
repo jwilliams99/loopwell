@@ -4,11 +4,11 @@ import http.client
 import json
 import socket
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import Mock, patch
-import threading
 
 from artexpit import crypto, server, stats
 
@@ -90,7 +90,9 @@ class TestHTTPDispatch(unittest.TestCase):
     def test_idle_window_renews_both_session_and_cookie(self):
         with patch("artexpit.server.time.time") as clock:
             clock.return_value = 100
-            cookie = "os_session=" + self.sessions.create(server.Account(1, "dispatcher"))
+            cookie = "os_session=" + self.sessions.create(
+                server.Account(1, "dispatcher")
+            )
             for clock.return_value in (999, 1898):
                 resp, _ = self.request("GET", "/admin/", 200, Cookie=cookie)
                 self.assertIn(cookie + ";", resp.getheader("Set-Cookie", ""))
@@ -111,8 +113,11 @@ class TestHTTPDispatch(unittest.TestCase):
                     [c.args[0] for c in sleep.call_args_list],
                     [0.037] + [0.009] * ((len(data) - 1) // 256),
                 )
-            for path, status in (("/favicon.ico", 200), ("/missing", 404),
-                                 ("/api/v1/export/absent", 404)):
+            for path, status in (
+                ("/favicon.ico", 200),
+                ("/missing", 404),
+                ("/api/v1/export/absent", 404),
+            ):
                 sleep.reset_mock()
                 self.request("GET", path, status, Authorization=self.bearer)
                 sleep.assert_not_called()

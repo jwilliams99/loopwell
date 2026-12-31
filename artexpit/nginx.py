@@ -54,7 +54,7 @@ def autoindex(urlpath: str, entries: list[tuple[str, str, str]]) -> bytes:
         )
     return (
         f"<html>\r\n<head><title>Index of {urlpath}</title></head>\r\n<body>\r\n"
-        f"<h1>Index of {urlpath}</h1><hr><pre><a href=\"../\">../</a>\r\n"
+        f'<h1>Index of {urlpath}</h1><hr><pre><a href="../">../</a>\r\n'
         + "\r\n".join(rows)
         + "\r\n</pre><hr></body>\r\n</html>\r\n"
     ).encode()

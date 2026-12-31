@@ -26,7 +26,7 @@ class Connection:
         self.disconnect = disconnect
         self.output = bytearray()
 
-    def makefile(self, mode, buffering):
+    def makefile(self, _mode, _buffering):
         return io.BytesIO(self.request)
 
     def send(self, data):
@@ -98,11 +98,42 @@ class TestTelemetry(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.recorder._load_chain_state()
 
+    def test_recovery_rejects_non_record_and_inconsistent_links(self):
+        self.recorder.record("first")
+        self.recorder.record("second")
+        first, second = self.records.read_text().splitlines()
+        for label, tail, message in (
+            ("array", [], "invalid sealed record"),
+            (
+                "sequence",
+                dict(json.loads(second), seq=3),
+                "sequence or previous hash mismatch",
+            ),
+            (
+                "link",
+                dict(json.loads(second), prev="bad"),
+                "sequence or previous hash mismatch",
+            ),
+        ):
+            with self.subTest(case=label):
+                self.records.write_text(first + "\n" + json.dumps(tail) + "\n")
+                with self.assertRaisesRegex(ValueError, message):
+                    self.recorder._load_chain_state()
+
+    def test_recovery_rejects_misnumbered_segment(self):
+        self.recorder.record("first")
+        self.records.rename(self.records.with_name(f"{self.records.name}.{2:020d}"))
+        with self.assertRaisesRegex(ValueError, "invalid closed segment"):
+            self.recorder._load_chain_state()
+
     def test_rotation_restart_and_storage_limit(self):
         def restart():
             return stats.Recorder(
-                self.recorder.operator_pub, self.keys / "server", self.records,
-                segment_bytes=1500, segments=3,
+                self.recorder.operator_pub,
+                self.keys / "server",
+                self.records,
+                segment_bytes=1500,
+                segments=3,
             )
 
         recorder = restart()
@@ -183,21 +214,39 @@ class TestTelemetry(unittest.TestCase):
 
     def test_unavailable_store_is_one_failed_login(self):
         import sqlite3
-        with patch.object(server, "_provision", side_effect=sqlite3.OperationalError("busy")):
+
+        with patch.object(
+            server, "_provision", side_effect=sqlite3.OperationalError("busy")
+        ):
             server.TarpitHandler.cfg["store"] = object()
-            self.request("/login", "POST", headers="Cookie: os_csrf=example",
-                         body=b"csrf=example&username=ops&password=synthetic")
+            self.request(
+                "/login",
+                "POST",
+                headers="Cookie: os_csrf=example",
+                body=b"csrf=example&username=ops&password=synthetic",
+            )
         events, _ = self.report()
-        self.assertEqual([e["outcome"] for e in events if e["event"] == "auth"], ["failed"])
+        self.assertEqual(
+            [e["outcome"] for e in events if e["event"] == "auth"], ["failed"]
+        )
         self.assertEqual(events[-1]["status"], 503)
 
     def test_one_outcome_per_login(self):
         cfg = server.TarpitHandler.cfg
-        cfg["store"] = server.Store(self.records.parent, "test", server.content.model_for(cfg))
-        self.request("/login", "POST", headers="Cookie: os_csrf=CSRF-SENTINEL",
-                     body=b"csrf=CSRF-SENTINEL&username=secret-alias&password=synthetic")
+        cfg["store"] = server.Store(
+            self.records.parent, "test", server.content.model_for(cfg)
+        )
+        self.request(
+            "/login",
+            "POST",
+            headers="Cookie: os_csrf=CSRF-SENTINEL",
+            body=b"csrf=CSRF-SENTINEL&username=secret-alias&password=synthetic",
+        )
         import re
-        values = re.findall(rb"os_(?:visitor|session)=([a-f0-9]+)", self.response_headers)
+
+        values = re.findall(
+            rb"os_(?:visitor|session)=([a-f0-9]+)", self.response_headers
+        )
         self.assertEqual(len(values), 2)
         self.request("/api/v1/users", headers="Authorization: Bearer TOKEN-SENTINEL")
         self.request("/login", "POST", body=b"username=ops&password=x")

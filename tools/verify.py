@@ -26,11 +26,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("records", help="records.jsonl copied off the server")
     ap.add_argument("--server-pub", required=True, help="server public key PEM")
-    ap.add_argument("--operator-key", required=True, help="operator private key PEM (never shared)")
+    ap.add_argument(
+        "--operator-key", required=True, help="operator private key PEM (never shared)"
+    )
     ap.add_argument("--out", default="-", help="output file (default stdout)")
     args = ap.parse_args()
 
-    server_pub = crypto.parse_public_spki(crypto._pem_body(Path(args.server_pub).read_text(), "PUBLIC KEY"))
+    server_pub = crypto.parse_public_spki(
+        crypto._pem_body(Path(args.server_pub).read_text(), "PUBLIC KEY")
+    )
     n, e, d = crypto.parse_private_pkcs8(Path(args.operator_key).read_text())
 
     ok = bad = 0
@@ -54,12 +58,21 @@ def main() -> None:
                 if "seq" in sealed:
                     if expected_seq is not None and sealed.get("seq") != expected_seq:
                         raise ValueError(
-                            f"chain sequence break: expected {expected_seq}, got {sealed.get('seq')}")
+                            f"chain sequence break: expected {expected_seq}, got {sealed.get('seq')}"
+                        )
                     if sealed.get("prev") != (prev_hash or "0" * 64):
-                        raise ValueError("chain hash break (record deleted/reordered/mutated)")
+                        raise ValueError(
+                            "chain hash break (record deleted/reordered/mutated)"
+                        )
                     expected_seq = sealed["seq"] + 1
-                elif "prev" in sealed and prev_hash is not None and sealed["prev"] != prev_hash:
-                    raise ValueError("chain hash break (record deleted/reordered/mutated)")
+                elif (
+                    "prev" in sealed
+                    and prev_hash is not None
+                    and sealed["prev"] != prev_hash
+                ):
+                    raise ValueError(
+                        "chain hash break (record deleted/reordered/mutated)"
+                    )
                 prev_hash = crypto.chain_hash(sealed)
                 record = crypto.unseal(sealed, n, d, server_pub)
                 out_lines.append(json.dumps(record, sort_keys=True))

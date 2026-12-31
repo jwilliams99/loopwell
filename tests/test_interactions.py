@@ -3,8 +3,9 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
-from artexpit import actions, server
 import test_accounts
+
+from artexpit import actions, server
 
 
 class Interactions(unittest.TestCase):

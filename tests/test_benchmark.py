@@ -6,6 +6,12 @@ from tools import benchmark
 
 
 class Benchmark(unittest.TestCase):
+    def test_reject_unknown_scenario_before_starting(self):
+        for name in ("profile", "shared", "interrupt"):
+            self.assertEqual(benchmark.scenario_args(name), ("--scenario", name))
+        with self.assertRaisesRegex(ValueError, "scenario"):
+            benchmark.scenario_args("other")
+
     def test_matched_task(self):
         for target in ("finite", "osprey"):
             with self.subTest(target=target):

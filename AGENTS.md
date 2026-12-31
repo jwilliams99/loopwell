@@ -44,6 +44,9 @@ tools/
   keygen.py    # generate the operator keypair (run on your own machine)
   verify.py    # offline: verify server signatures + decrypt records
   summary.py   # per-peer metrics from the decrypted JSONL
+  timeline.py  # offline per-session timeline from verified JSONL
+  benchmark.py # bounded loopback profile comparisons
+  reset.py     # reset fictional data in one stopped simulation
 tests/
   test_tarpit.py  # stdlib unittest suite (determinism, nginx, auth, backups,
                   #   API, discovery, crypto roundtrip)

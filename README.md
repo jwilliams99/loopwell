@@ -53,7 +53,11 @@ OPERATOR_PUBKEY=~/keys/artexpit/operator-pub.pem \
   ARTEXPIT_STATE=./state python3 -m artexpit.server
 ```
 
-Point an agent (or curl) at `http://127.0.0.1:18010/`.
+Open [the local console](http://127.0.0.1:18010/) after the signing
+key has been generated. The Python command reads the process environment.
+Compose uses `.env` for interpolation. To run the container instead, set
+`OPERATOR_PUBKEY` to the public key path in `.env` and run
+`docker compose up --build`. Leave the loopback bind in place.
 
 ## Tooling
 
@@ -75,7 +79,7 @@ python3 tools/verify.py state/records.jsonl \
 ## Checks
 
 Run `python3 -B -m unittest discover -s tests -v`. The HTTP tests use local
-socket pairs, temporary directories and disposable keys. They exercise the
+socket pairs, scratch loopback ports, temporary directories and disposable keys. They exercise the
 handler and verify the sealed records without starting a public listener.
 
 CI also scans Git history with Gitleaks and checks Python duplication with

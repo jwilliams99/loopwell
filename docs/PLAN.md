@@ -10,16 +10,18 @@ Loopwell is a self-hosted defensive deception platform for homelabs and
 small businesses. Operators should be able to run a credible fictional
 organisation and learn from activity without connecting it to real accounts.
 
-**Next up · [v0.1 implementation plan](ai-planning/loopwell_community_preview.md).**
-The [standalone Osprey simulator](ai-planning/stateful_osprey.md) works
-locally. Its accounts, SQLite state, linked records, exports and sealed
-telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
-Distribution remains blocked.
-The first eight preview PRs are merged. The [CI checks](../README.md#developer-checks)
-are blocking. [Dependency controls](../README.md#python-dependencies) are in place. The record migration
-and [recovery checks](recovery.md) are complete. Test the
-[private candidate workflow](../release/README.md). Recheck the local
-image by 14 January 2027 and verify fixes before distribution.
+**v0.1 implementation complete. Distribution is blocked.** All nine
+[preview units](ai-planning/loopwell_community_preview.md) merged after
+independent review and passing checks. The [private rehearsal](../release/results.md)
+tested both Linux architectures, signature verification and rollback.
+Use the [preview notes](v0.1.md) and [recovery checklist](recovery.md)
+for local testing.
+
+Recheck the [two open SQLite advisories](image-review.md) by 14 January
+2027. Before distribution, verify fixes, finish the [component review](provenance.md),
+rebuild and verify the replacement images, and obtain release approval.
+The [legacy reader review](design.md#record-compatibility) expires on
+31 March 2027.
 
 ## Release milestones
 
@@ -28,7 +30,7 @@ delivery plan. Refine the next milestone using the previous release's results.
 
 | Release | Status | What an operator can do |
 |---|---|---|
-| [v0.1](ai-planning/loopwell_community_preview.md) | 🟡 In Progress | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
+| [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | v0.2 | 🔵 Not Started | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |

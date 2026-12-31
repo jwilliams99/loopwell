@@ -11,8 +11,8 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Phase 2 is complete.** Phase 3 covers licensing and release preparation.
-Keep the image local. The
+**All nine implementation units have merged. Distribution is blocked.**
+The [private rehearsal](../../release/results.md) passed. The
 [image review](../image-review.md) leaves two SQLite advisories open.
 jwilliams99 owns the follow-up by **14 January 2027**.
 
@@ -132,7 +132,9 @@ acknowledgement, restart, signing key mismatch and login privacy.
 
 ## Phase 3 — prepare a verifiable release
 
-**🟡 In Progress** · Rechecked the locked installs, CI workflows, image and
+**🟢 Complete** · 2026-12-31 17:30 Australia/Sydney. Both PRs merged after
+independent review and ten successful checks on each final revision.
+The local suite passed all 145 tests. Rechecked the locked installs, CI workflows, image and
 recovery procedure at `0fa6cd1`. Keep candidates private to the
 build and review process until the release decision.
 
@@ -154,9 +156,15 @@ does not approve a release.
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [REL-8](https://github.com/jwilliams99/loopwell/pull/37) | ✅ Complete | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
-| [REL-9](https://github.com/jwilliams99/loopwell/pull/38) | 🔎 Under Review | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
+| [REL-9](https://github.com/jwilliams99/loopwell/pull/38) | ✅ Complete | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
 
 ## Release decision and rollback
+
+**⏸️ On Hold** · Keep the plan open. No tag, release signing or image
+distribution has been authorised. The remaining work is to verify the
+SQLite fixes, complete the [upstream notice and source review](../provenance.md),
+rebuild and recheck the exact replacement, then obtain the owner's
+release decision. Revisit the v1 scanner exception by 31 March 2027.
 
 - Require all nine PRs merged with independent reviews and passing checks on
   their final revisions. Use a branch from current main per unit, include the

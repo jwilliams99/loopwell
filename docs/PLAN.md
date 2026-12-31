@@ -143,7 +143,7 @@ not measure network latency, Docker behaviour or agent performance.
 
 **Phase 1 is complete.** HTTP dispatch, metrics, idle expiry, bounded storage
 and the versioned record format are covered by tests. See the [corrected
-baseline](evaluation/README.md). Phase 2 is complete. Phase 3 binds scoped accounts to dashboard and API access. The observations in section 4 describe the original baseline.
+baseline](evaluation/README.md). Phase 2 is complete. Phase 3 is complete. Phase 4 adds persistent actions. The observations in section 4 describe the original baseline.
 
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.

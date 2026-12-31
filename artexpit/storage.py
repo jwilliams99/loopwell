@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import actions
 from .world import World
 
 # Ordered pairs of upgrade and downgrade statements. Append only.
@@ -36,6 +37,16 @@ MIGRATIONS = (
         )""",
         ),
         ("DROP TABLE preferences",),
+    ),
+    (
+        (
+            """CREATE TABLE changes(shipment TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL)""",
+            """CREATE TABLE history(revision INTEGER PRIMARY KEY, actor INTEGER NOT NULL REFERENCES accounts(id), target TEXT NOT NULL, event TEXT NOT NULL)""",
+        ),
+        (
+            "DROP TABLE history",
+            "DROP TABLE changes",
+        ),
     ),
 )
 
@@ -145,3 +156,86 @@ class Store:
             role = self.world.get("users", str(index))["role"]
             db.execute("INSERT INTO accounts VALUES(?,?,?)", (index, guest, role))
             return Account(index, role)
+
+    @staticmethod
+    def _preference(db, account_id):
+        row = db.execute(
+            "SELECT density,revision FROM preferences WHERE account=?", (account_id,)
+        ).fetchone()
+        return row or ("comfortable", 0)
+
+    @staticmethod
+    def _changes(db):
+        return {
+            key: {"state": state, "revision": revision}
+            for key, state, revision in db.execute(
+                "SELECT shipment,state,revision FROM changes"
+            )
+        }
+
+    def view(self, account_id):
+        with self._transaction() as db:
+            density, pref_revision = self._preference(db, account_id)
+            history = [
+                dict(revision=rev, actor_id=actor, target=target, event=event)
+                for rev, actor, target, event in db.execute(
+                    """SELECT revision,actor,target,event FROM history
+                    WHERE target!='preferences' OR actor=? ORDER BY revision DESC LIMIT 50""",
+                    (account_id,),
+                )
+            ]
+            return dict(
+                revision=db.execute("SELECT revision FROM identity").fetchone()[0],
+                changes=self._changes(db),
+                history=history,
+                density=density,
+                pref_revision=pref_revision,
+            )
+
+    @staticmethod
+    def _audit(db, account, target, event):
+        db.execute("UPDATE identity SET revision=revision+1")
+        db.execute(
+            "INSERT INTO history SELECT revision,?,?,? FROM identity",
+            (account.id, target, event),
+        )
+        return db.execute("SELECT revision FROM identity").fetchone()[0]
+
+    def apply(self, account, target, event, expected):
+        preference = target == "preferences"
+        action = "preferences" if preference else "shipment"
+        if not actions.allowed(account, action):
+            raise PermissionError
+        with self._transaction(write=True) as db:
+            if not db.execute(
+                "SELECT 1 FROM accounts WHERE id=? AND role=?",
+                (account.id, account.role),
+            ).fetchone():
+                raise PermissionError
+            if preference:
+                value, revision = self._preference(db, account.id)
+            else:
+                baseline = self.world.get("shipments", target)
+                if not baseline:
+                    raise LookupError
+                value, revision = db.execute(
+                    "SELECT state,revision FROM changes WHERE shipment=?", (target,)
+                ).fetchone() or (baseline["state"], 0)
+            if expected != revision:
+                raise actions.Conflict
+            if preference:
+                if event not in actions.DENSITIES:
+                    raise ValueError
+                if event == value:
+                    raise actions.Conflict
+                db.execute(
+                    "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
+                    (account.id, event, revision + 1),
+                )
+            else:
+                state = actions.transition(value, event)
+                db.execute(
+                    "INSERT OR REPLACE INTO changes VALUES(?,?,?)",
+                    (target, state, revision + 1),
+                )
+            return self._audit(db, account, target, event)

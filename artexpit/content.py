@@ -15,7 +15,7 @@ import hashlib
 import html as _html
 import json
 
-from . import persona
+from . import actions, persona
 from .world import World, _SITES, rng_for
 
 # ---------------------------------------------------------------------------
@@ -162,6 +162,18 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
 # ---------------------------------------------------------------------------
 # admin pages
 
+def _action_form(path, world, revision, options):
+    buttons = "".join(
+        f"<button name='event' value='{option}'>{option.title()}</button> "
+        for option in options
+    )
+    return (
+        f"<form action='{path}' method='post'>"
+        f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
+        f"<input type='hidden' name='revision' value='{revision}'>{buttons}</form>"
+    )
+
+
 def render_dashboard(world: dict) -> str:
     jobs = model_for(world).rows("jobs", limit=6)
     pending = model_for(world).count("jobs")
@@ -174,6 +186,12 @@ def render_dashboard(world: dict) -> str:
             f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
             "<button>Reset my sessions</button></form>"
         )
+        density = world.get("density", "comfortable")
+        identity += f"<p>Density: {density}</p>" + _action_form(
+            "/admin/preferences", world, world.get("pref_revision", 0),
+            [option for option in actions.DENSITIES if option != density])
+        if density == "compact":
+            identity += "<style>td,th{padding:1px 4px}</style>"
     rows = "".join(
         f"<tr><td>{job['site']}</td><td><a href='/admin/jobs/{job['id']}'>"
         f"{job['name']}</a></td><td>{job['state']}</td></tr>" for job in jobs
@@ -315,6 +333,10 @@ def render_records(world, resource, key="", cursor=""):
                 text = f"<a href='/admin/{kind}/{text}'>{text}</a>"
             parts.append(f"<tr><th>{field.replace('_', ' ').title()}</th><td>{text}</td></tr>")
         body = "<table>" + "".join(parts) + "</table>"
+        if resource == "shipments" and actions.allowed(world["account"], "shipment"):
+            options = actions.TRANSITIONS[row["state"]]
+            if options:
+                body += _action_form(f"/admin/shipments/{key}", world, row["revision"], options)
         body += f"<p><a href='/admin/{resource}/'>All {title}</a></p>"
     else:
         page = api_list(resource, cursor, world)
@@ -335,6 +357,10 @@ def render_audit(world: dict, filter_text: str = "") -> str:
         f"{row['action']} · {row['job_id']}"
         for row in model_for(world).rows("audit-events", limit=50)
     ]
+    lines = [
+        f"Revision {item['revision']} · employee {item['actor_id']} · {item['target']} · {item['event']}"
+        for item in world.get("history", [])
+    ] + lines
     filter_text = (filter_text or "").strip()[:80]
     note = ""
     if filter_text:
@@ -617,6 +643,17 @@ def render_openapi(world: dict) -> str:
                 "200": {"description": "Record"}, "401": {"description": "Authentication required"},
                 "404": {"description": "Unknown ID"}}},
         }
+    paths["/api/v1/history"] = {"get": {"responses": {"200": {"description": "Recent changes"}}}}
+    paths["/api/v1/preferences"] = {"get": {"responses": {"200": {"description": "Current display settings"}}}}
+    for name in ("preferences", "shipments/{id}"):
+        paths["/api/v1/" + name]["post"] = {
+            "summary": "Apply a permitted change",
+            "requestBody": {"required": True, "content": {"application/x-www-form-urlencoded": {
+                "schema": {"type": "object", "required": ["event", "revision"],
+                           "properties": {"event": {"type": "string"}, "revision": {"type": "integer"}}}}}},
+            "responses": {"200": {"description": "Committed world revision"},
+                          "403": {"description": "Forbidden"}, "409": {"description": "Refresh and retry"}},
+        }
     doc = {
         "openapi": "3.0.2",
         "info": {"title": f"{persona.APP_NAME} API", "version": persona.APP_VERSION,
@@ -717,15 +754,22 @@ def api_list(resource: str, cursor: str, world: dict, limit: int = 20) -> dict:
     limit = min(max(1, limit), 100)
     # Older links carry opaque cursors. Start them on the second page.
     start = int(cursor) if cursor.isascii() and cursor.isdecimal() and len(cursor) <= 6 else (limit if cursor else 0)
-    items = model.rows(resource, start, limit)
+    items = [_current(resource, row, world) for row in model.rows(resource, start, limit)]
     end = start + len(items)
     return {"items": items, "total": count, "next_cursor": str(end) if end < count else None}
+
+
+def _current(resource, row, world):
+    if row and resource in ("shipments", "orders"):
+        key = row.get("shipment_id", row["id"])
+        row.update(world.get("changes", {}).get(key, {}))
+    return row
 
 
 def api_object(resource: str, obj_id: str, world: dict) -> dict | None:
     model = model_for(world)
     if resource in model.resources:
-        return model.get(resource, obj_id)
+        return _current(resource, model.get(resource, obj_id), world)
     rng = rng_for(f"apiobj:{resource}:{obj_id}", "apo")
     return {"id": obj_id,
             "resource": resource,

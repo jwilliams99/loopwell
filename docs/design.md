@@ -228,3 +228,15 @@ adds per-account display preferences. CI exercises both directions, including
 upgrading a database that already contains an account. Creation serialises
 the lookup and allocation of the next employee. The employee supplies the
 role. A simulation has at most one account per generated employee.
+
+### Committed changes
+
+Migration 3 adds shipment overrides and a fictional audit trail. The
+store serialises each edit in one immediate transaction. It checks the
+generated account role and the current object revision, writes one
+permitted change, advances the world revision and inserts one audit entry.
+Any failure rolls the whole transaction back. Order and shipment views
+apply the same override. The latest 50 visible events include shared
+shipment changes and the signed-in employee's own preferences. The
+generated audit dataset remains separately available under
+`/api/v1/audit-events`.

@@ -124,7 +124,9 @@ come from its own isolated fixtures.
 Loopwell's original work is available under the [Apache License 2.0](LICENSE).
 See the [notice](NOTICE) and [component inventory](docs/provenance.md)
 for third-party material. The [v0.1 preview notes](docs/v0.1.md) describe
-the local installation and outstanding release checks.
+the local installation and outstanding release checks. The
+[local candidate workflow](release/README.md) builds and verifies
+private test bundles. Keep signing keys outside this checkout.
 
 ### Python dependencies
 
@@ -157,7 +159,8 @@ critical advisories within 72 hours and high advisories within seven days.
 
 ### Developer checks
 
-With Gitleaks and npm available and the [developer environment](#python-dependencies) active, run
+With Gitleaks, npm, ShellCheck 0.11.0 and shfmt 3.12.0 available and
+the [developer environment](#python-dependencies) active, run
 `make -k check`. To opt into the local hook, run
 `git config core.hooksPath .githooks`. Use disposable keys for all tests.
 
@@ -176,7 +179,7 @@ and Ruff, 50 statements, five parameters and 1,000 lines per Python file.
 The optional local hook blocks on secrets, lint, format and types.
 
 Run `make tests` to reject skipped tests and empty suites. CI checks
-coverage on Python 3.12 against the PR base or previous push. A new
+coverage of `artexpit`, `tools` and the release scripts on Python 3.12 against the PR base or previous push. A new
 branch uses its common ancestor with main. Coverage uses exact statement
 counts. If the first comparison drops, CI repeats both suites once and
 combines the paths exercised for each revision. Any remaining decrease

@@ -139,14 +139,22 @@ build and review process until the release decision.
 The owner approved Apache 2.0 for original Loopwell material on 31 December
 2026. The [source and component review](../provenance.md) identifies
 separately licensed dependencies and work before distribution. See the
-[preview notes](../v0.1.md) for installation and limits. Keep the image
+[preview notes](../v0.1.md) for installation and limits. REL-8 merged after two independent reviews and ten successful checks.
+The [private candidate workflow](../../release/README.md) uses a reviewed
+source commit, dedicated test key and two local archives. Keep the image
 local pending the complete base and native component notices, corresponding
 source review, SQLite fixes and release approval.
 
+The [local rehearsal](../../release/results.md) records the two image
+digests, retained inventories, disposable signature, rejected modification,
+restart, memory observations and rollback. The verified images use
+`074662a`. No runtime files changed in the workflow PR. The rehearsal
+does not approve a release.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [REL-8](https://github.com/jwilliams99/loopwell/pull/37) | 🔎 Under Review | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
-| REL-9 | ⏸️ On Hold | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
+| [REL-8](https://github.com/jwilliams99/loopwell/pull/37) | ✅ Complete | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
+| [REL-9](https://github.com/jwilliams99/loopwell/pull/38) | 🔎 Under Review | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
 
 ## Release decision and rollback
 

@@ -68,7 +68,11 @@ def compare_trees(base_tree):
                 [
                     "run",
                     "--append",
-                    "--source=artexpit,tools",
+                    (
+                        "--source=artexpit,tools,release"
+                        if (root / "release").is_dir()
+                        else "--source=artexpit,tools"
+                    ),
                     str(Path(__file__).resolve()),
                     "test",
                 ],

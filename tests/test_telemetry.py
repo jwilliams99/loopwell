@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from artexpit import crypto, nginx, server, stats
-from tools import summary
+from tools import summary, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = "/backups/opsdb-nightly-2026-12-13.tar"
@@ -127,6 +127,70 @@ class TestTelemetry(unittest.TestCase):
         self.records.rename(self.records.with_name(f"{self.records.name}.{2:020d}"))
         with self.assertRaisesRegex(ValueError, "invalid closed segment"):
             self.recorder._load_chain_state()
+
+    def test_server_key_pair_is_stable_and_never_replaced_on_partial_loss(self):
+        directory = self.records.parent
+        private, public = directory / "server-key.pem", directory / "server-pub.pem"
+        with patch.object(
+            crypto, "generate_pem_pair", return_value=crypto.generate_pem_pair(2048)
+        ) as generate:
+            stats.generate_server_keys(directory)
+            original = private.read_bytes()
+            stats.generate_server_keys(directory)
+            self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(private.read_bytes(), original)
+            self.assertEqual(
+                crypto.load_private_key(private.read_text())[:2],
+                stats.load_public_key(public),
+            )
+            public.unlink()
+            with self.assertRaisesRegex(ValueError, "restore"):
+                stats.generate_server_keys(directory)
+            self.assertEqual(private.read_bytes(), original)
+            generate.assert_called_once_with()
+
+    def test_restart_refuses_damaged_signing_key_before_writing(self):
+        self.recorder.record("before")
+        original = self.records.read_bytes()
+        damaged = self.records.parent / "damaged"
+        lines = (self.keys / "server").read_text().splitlines()
+        damaged.write_text("\n".join(lines[:-2] + lines[-1:]))
+        with self.assertRaises(ValueError):
+            stats.Recorder(self.recorder.operator_pub, damaged, self.records)
+        self.assertEqual(self.records.read_bytes(), original)
+
+    def test_offline_reader_reports_corruption_without_releasing_failed_payload(self):
+        self.recorder.record("ok")
+        self.recorder.record("private-fixture")
+        first, second = self.records.read_text().splitlines()
+        damaged = json.loads(second)
+        damaged["sig"]["value"] = "AAAA"
+        self.records.write_text(first + "\n" + json.dumps(damaged) + "\n")
+        output = self.records.parent / "report"
+        args = [
+            "verify.py",
+            str(self.records),
+            "--server-pub",
+            str(self.keys / "server-pub"),
+            "--operator-key",
+            str(self.keys / "operator"),
+            "--out",
+            str(output),
+        ]
+        with (
+            patch.object(sys, "argv", args),
+            redirect_stderr(io.StringIO()) as errors,
+            redirect_stdout(io.StringIO()) as console,
+            self.assertRaises(SystemExit) as stopped,
+        ):
+            verify.main()
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("failed: 1, chain: BROKEN", errors.getvalue())
+        self.assertEqual(console.getvalue(), "")
+        rows = [json.loads(line) for line in output.read_text().splitlines()]
+        self.assertEqual(rows[0]["event"], "ok")
+        self.assertEqual(rows[1], {"error": "line 2: server signature invalid"})
+        self.assertNotIn("private-fixture", output.read_text() + errors.getvalue())
 
     def test_rotation_restart_and_storage_limit(self):
         def restart():

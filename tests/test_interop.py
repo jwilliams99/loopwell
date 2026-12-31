@@ -1,6 +1,7 @@
 """Published AES example and independent OpenSSL checks with disposable keys."""
 
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -34,7 +35,7 @@ class Interop(unittest.TestCase):
             (b"\x03\x01\x01", "unexpected BIT STRING padding"),
         ):
             with self.subTest(message=message):
-                with self.assertRaisesRegex(ValueError, message):
+                with self.assertRaises(ValueError):
                     crypto.parse_public_spki(b"\x30\x05\x30\x00" + framing)
 
     def test_openssl_signature_and_wrap(self):
@@ -72,6 +73,66 @@ class Interop(unittest.TestCase):
             data=crypto.rsa_oaep_encrypt(n, e, message)
         )
         self.assertEqual(opened, message)
+
+    def test_private_key_validation_and_public_key_framing(self):
+        n, e, d = crypto.generate_rsa_key(2048)
+        public = crypto._pem_body(crypto.public_key_pem(n, e), "PUBLIC KEY")
+        self.assertEqual(crypto.parse_public_spki(public), (n, e))
+        with self.assertRaises(ValueError):
+            crypto.parse_public_spki(public + b"trailing")
+        pem = crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d))
+        self.assertEqual(crypto.parse_private_pkcs8(pem), (n, e, d))
+        # A truncated CRT section used to go unnoticed.
+        lines = pem.splitlines()
+        with self.assertRaises(ValueError):
+            crypto.parse_private_pkcs8("\n".join(lines[:-2] + lines[-1:]))
+
+    def test_reject_changed_tags_and_wrong_record_key_lengths(self):
+        iv, blob = crypto.aes_gcm_encrypt(bytes(32), b"synthetic")
+        for legacy in (False, True):
+            with self.assertRaises(ValueError):
+                crypto.aes_gcm_decrypt(bytes(32), iv, blob, b"other", legacy=legacy)
+        with self.assertRaises(ValueError):
+            crypto.aes_gcm_encrypt(bytes(16), b"synthetic")
+
+    def test_envelope_rejects_malformed_signature_encoding(self):
+        n, e, d = crypto.generate_rsa_key(1024)
+        sealed = crypto.seal({"event": "example"}, (n, e), (n, d))
+        sealed["sig"]["value"] += "!!!!"
+        with self.assertRaises(ValueError):
+            crypto.verify_envelope(sealed, (n, e))
+
+    def test_keygen_creates_private_file_and_preserves_existing_keys(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        command = [
+            sys.executable,
+            "-B",
+            Path(__file__).resolve().parents[1] / "tools/keygen.py",
+            "--out-dir",
+            root,
+            "--bits",
+            "2048",
+        ]
+        subprocess.run(command, check=True, capture_output=True)
+        private, public = root / "operator.pem", root / "operator-pub.pem"
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+        pair = (private.read_bytes(), public.read_bytes())
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertEqual((private.read_bytes(), public.read_bytes()), pair)
+        n, e, key = crypto.load_private_key(private.read_text())
+        self.assertEqual(crypto.public_key_pem(n, e), public.read_text())
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            crypto.rsassa_pss_sign(n + 1, key, b"test")
+
+    def test_no_fallback_on_malformed_record(self):
+        private, _ = crypto.generate_pem_pair(2048)
+        n, e, key = crypto.load_private_key(private)
+        sealed = crypto.seal({"event": "test"}, (n, e), (n, key))
+        with patch.object(crypto.v1, "verify") as legacy:
+            sealed["enc"]["ct"] = "changed"
+            with self.assertRaisesRegex(ValueError, "signature invalid"):
+                crypto.unseal(sealed, n, key, (n, e))
+            legacy.assert_not_called()
 
     def test_write_version_two(self):
         n, e, d = crypto.generate_rsa_key(1024)

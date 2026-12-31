@@ -43,7 +43,8 @@ artexpit/
   world.py     # generated Osprey records and stable references
   storage.py   # simulation-scoped SQLite data and migrations
   stats.py     # sealed-records Recorder (thread-safe)
-  crypto.py    # hand-rolled RSA / AES-256-GCM / OAEP / PSS / DER (stdlib only)
+  crypto.py    # PyCA key handling and v2 sealing, v1 and v2 reading
+  legacy.py    # read-only support for the original record format
 tools/
   keygen.py    # generate the operator keypair (run on your own machine)
   verify.py    # offline: verify server signatures + decrypt records

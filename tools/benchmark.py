@@ -317,9 +317,11 @@ def _fixture(directory, target, scenario, world):
     ttl = visitor.SECONDS + 30 if live else 60
     key = directory / "signer"
     records = directory / "records.jsonl"
-    n, e, d = crypto.generate_rsa_key(1024)
-    key.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
-    op, exp, secret = crypto.generate_rsa_key(1024)
+    private, public = crypto.generate_pem_pair(2048)
+    key.write_text(private)
+    n, e = crypto.parse_public_spki(crypto._pem_body(public, "PUBLIC KEY"))
+    operator_key, _ = crypto.generate_pem_pair(2048)
+    op, exp, secret = crypto.load_private_key(operator_key)
     base = Finite if target == "finite" else server.TarpitHandler
     handler = type(
         "Fixture",

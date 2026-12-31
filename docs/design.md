@@ -105,7 +105,7 @@ closure. Each of the seven supported methods uses the same sealed recorder.
 
 The operator holds an RSA-4096 key pair:
 - **Private key**: offline, never in the repo, never on the server.
-- **Public key**: committed; the server reads it via `OPERATOR_PUBKEY`.
+- **Public key**. Supply it to the server via `OPERATOR_PUBKEY`. Keep key files out of Git.
 
 The server generates its own RSA-4096 signing key at first start
 (`state/server-key.pem`).
@@ -182,9 +182,15 @@ fields count as unreadable.
 All fields are attacker-originated data; they live only inside sealed
 records, never in server logs.
 
-All crypto is hand-rolled, standard library only (`artexpit/crypto.py`),
-mirroring ArtexPot's style. AES core is verified against FIPS-197 test
-vectors; PEM/DER output is byte-identical to `openssl pkey` output.
+[Record handling](../artexpit/crypto.py) uses the [locked library](../requirements.txt)
+for RSA keys, OAEP, PSS and AES-256-GCM. The recorder and offline reader
+validate private keys when loading them and reuse the loaded key.
+The [v1 reader](../artexpit/legacy.py) retains the original public
+signature check and uses the library for the legacy counter stream.
+Both versions verify the server signature before opening the record.
+Authentication must succeed before decoding a v1 payload. Keep the
+operator and server keys distinct. A damaged key requires recovery
+from a trusted backup.
 
 The `Recorder` is thread-safe (one lock around seal+append).
 

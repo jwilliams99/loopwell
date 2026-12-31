@@ -42,13 +42,12 @@ def generate_server_keys(state_dir: Path) -> None:
         return
     if keys.exists() or pub.exists() or any(state_dir.glob("records.jsonl*")):
         raise ValueError("restore the original server key pair before starting")
-    n, e, d = crypto.generate_rsa_key(4096)
-    p, q = crypto._factor_pair(n, e, d)
+    private, public = crypto.generate_pem_pair()
     with os.fdopen(
         os.open(keys, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
     ) as fh:
-        fh.write(crypto.private_key_pem(n, e, d, p, q))
-    pub.write_text(crypto.public_key_pem(n, e))
+        fh.write(private)
+    pub.write_text(public)
     os.chmod(keys, 0o600)
 
 
@@ -87,7 +86,7 @@ class Recorder:
             raise OSError("restore storage and acknowledge the recording fault")
         self.failed = False
         self.operator_pub = operator_pub
-        self.server_key = crypto.parse_private_pkcs8(server_key_pem.read_text())
+        self.server_key = crypto.load_private_key(server_key_pem.read_text())
         self.records_path = records_path
         self._lock = threading.Lock()
         self._seq, self._prev = self._load_chain_state()

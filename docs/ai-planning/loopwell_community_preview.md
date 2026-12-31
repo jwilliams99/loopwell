@@ -11,8 +11,7 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Phase 1 is complete.** Next is REL-5, the dependency controls needed
-before replacing the record library. Keep the image local. The
+**Phase 2 is in progress.** REL-5 is complete. REL-6 covers record compatibility. Keep the image local. The
 [image review](../image-review.md) leaves two SQLite advisories open.
 jwilliams99 owns the follow-up by **14 January 2027**.
 
@@ -98,10 +97,22 @@ record implementation. Rechecked the existing Makefile, Python jobs,
 image and restart check against `ecb6340`. Keep the application and
 offline reader on the same runtime lock.
 
+REL-5 merged after two independent reviews and ten successful jobs.
+The 47 pinned packages passed the audit. Clean offline installation and
+both local image restarts passed on ARM64 and emulated AMD64. The
+[install instructions](../../README.md#python-dependencies) cover both locks.
+
+REL-6 used disposable keys and the original modules from `965b1ef` (v1)
+and `785e52a` (v2). The new reader opened both versions, resumed a mixed
+chain across a closed segment and preserved the signing key. The prior
+v2 reader opened the new entry. The v1-only reader rejected it.
+Changing the ciphertext caused verification to fail in each case.
+Both local images passed offline key creation, recording and restart.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [REL-5](https://github.com/jwilliams99/loopwell/pull/33) | 🔎 Under Review | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
-| REL-6 | ⏸️ On Hold | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
+| [REL-5](https://github.com/jwilliams99/loopwell/pull/33) | ✅ Complete | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
+| [REL-6](https://github.com/jwilliams99/loopwell/pull/35) | 🔎 Under Review | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
 | REL-7 | ⏸️ On Hold | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
 
 ## Phase 3 — prepare a verifiable release

@@ -46,8 +46,8 @@ testing only. See the [design notes](docs/design.md) and
     - **Integrity/origin**: each envelope is signed with the server's own
       RSA-4096 key (RSASSA-PSS, SHA-256). Verify against a trusted copy of
       the server public key obtained independently of the log.
-    - All crypto is hand-rolled stdlib-only (`artexpit/crypto.py`), mirroring
-      ArtexPot's style.
+    - [Record handling](artexpit/crypto.py) uses PyCA cryptography. A
+      [read-only adapter](artexpit/legacy.py) handles the original v1 format.
 
 ## Run
 
@@ -131,8 +131,9 @@ The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/
 ### Python dependencies
 
 [Runtime wheels](requirements.txt) include [PyCA cryptography](https://cryptography.io/en/latest/installation/)
-for its RSA, AES-GCM and key serialisation support. REL-5 tests the native
-library in the offline image. The record implementation changes in REL-6.
+for its RSA, AES-GCM and key serialisation support. The server and offline
+reader use the same lock. Each image test generates a signing key, writes
+a record and checks the chain after an offline restart.
 For an air-gapped host, run `python -m pip download --require-hashes --only-binary=:all: -r requirements.txt -d wheels`
 on a matching platform and Python version. Transfer the wheels and trusted
 lock and add `--no-index --find-links=wheels` to the install command.

@@ -1,5 +1,5 @@
 # Pinned minimal Python runtime. Keep the app root-owned and the state volume writable.
-FROM cgr.dev/chainguard/python@sha256:07604424bf6426df2ad2f71f054ffa896a2a3a5a030a90cbcb6e79d1ae787b86
+FROM cgr.dev/chainguard/python@sha256:eab23edc9a9c42351600f625c2270b784dd114dc90af8f0ae3ec37436f9f6af9
 USER 65532:65532
 WORKDIR /state
 

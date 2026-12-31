@@ -130,8 +130,8 @@ by 14 January 2027.
 Use a dedicated state directory per server. Defaults allow 32 concurrent
 connections. Excess sockets close before HTTP dispatch. Inactive socket
 reads and writes time out after 10 seconds. Bodies over 64 KiB receive
-413 and the connection closes. Sessions, login counters and queued jobs
-each keep at most 1,024 entries. The oldest entry leaves first. Issued
+413 and the connection closes. Sessions, login counters and stored exports
+each keep at most 1,024 entries. The oldest volatile entry leaves first. At the export limit, new jobs are refused. Issued
 keys use a reserved format and need no retained list. SIGTERM interrupts
 delays, closes active sockets and waits for workers to finish recording.
 The socket timeout bounds inactivity, not the lifetime of an active stream.
@@ -234,3 +234,21 @@ Density accepts `compact` and `comfortable`. A stale or redundant change
 returns 409. A successful response returns the updated object `revision` for the next
 edit and a separate `world_revision` for the audit trail. Recent permitted changes appear
 under `/api/v1/history`.
+
+### Snapshots and offline reset
+
+Dispatchers can create exports at `/admin/exports` or POST to
+`/api/v1/export`. A successful creation returns 201. Keep the returned
+status URL. The signed-in creator can reopen it after restart. The data
+link pages through shipment rows for that revision. The archive link
+streams a synthetic 2 GiB tar with a matching manifest. Request only
+`Range: bytes=-5120` to read the manifest and end markers. The generated
+SQL member is filler. Public nightly backups stay at the base revision.
+
+Stop the server and back up its state first. To discard one simulation's
+fictional accounts, preferences, changes, history and exports, use the
+same exported environment as the server, for example
+`SIMULATION_ID=training python3 tools/reset.py --confirm training`.
+This command is destructive for that simulation. It preserves the generator
+identity, other simulations, server keys and sealed telemetry. Restart the
+service afterwards. There is no online simulation reset endpoint.

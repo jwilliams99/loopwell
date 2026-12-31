@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import json
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -47,6 +49,12 @@ MIGRATIONS = (
             "DROP TABLE history",
             "DROP TABLE changes",
         ),
+    ),
+    (
+        (
+            """CREATE TABLE snapshots(id TEXT PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts(id), revision INTEGER NOT NULL, delta TEXT NOT NULL)""",
+        ),
+        ("DROP TABLE snapshots",),
     ),
 )
 
@@ -239,3 +247,50 @@ class Store:
                     (target, state, revision + 1),
                 )
             return self._audit(db, account, target, event)
+
+    def export(self, account, capacity):
+        if not actions.allowed(account, "export"):
+            raise PermissionError
+        with self._transaction(write=True) as db:
+            if db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] >= capacity:
+                raise OverflowError
+            job_id = "exp-" + secrets.token_hex(12)
+            rev = db.execute("SELECT revision FROM identity").fetchone()[0]
+            delta = json.dumps(self._changes(db), sort_keys=True)
+            db.execute(
+                "INSERT INTO snapshots VALUES(?,?,?,?)",
+                (job_id, account.id, rev, delta),
+            )
+            return job_id
+
+    def exports(self, account_id):
+        with self._transaction() as db:
+            return [
+                {"id": name, "revision": revision, "state": "completed"}
+                for name, revision in db.execute(
+                    "SELECT id,revision FROM snapshots WHERE account=? ORDER BY rowid DESC",
+                    (account_id,),
+                )
+            ]
+
+    def snapshot(self, account_id, job_id):
+        with self._transaction() as db:
+            row = db.execute(
+                "SELECT revision,delta FROM snapshots WHERE account=? AND id=?",
+                (account_id, job_id),
+            ).fetchone()
+            if row is None:
+                return None
+            return dict(
+                seed=self.world.seed,
+                fake_users=self.world.size,
+                revision=row[0],
+                changes=json.loads(row[1]),
+            )
+
+    def reset(self):
+        """Only for an offline, explicitly selected simulation."""
+        with self._transaction(write=True) as db:
+            for table in ("snapshots", "history", "changes", "preferences", "accounts"):
+                db.execute(f"DELETE FROM {table}")
+            db.execute("UPDATE identity SET revision=0")

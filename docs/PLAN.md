@@ -110,13 +110,13 @@ Recheck version-dependent assumptions when establishing the benchmark.
 |---|---|
 | `persona.py`, `nginx.py` | Configurable Osprey identity, error pages, autoindex and cache metadata. |
 | `content.py` | Seeded pages, 500 directory entries by default, activity, docs, API data, static assets and streamed 1.5–2 GiB tar files with range reads. |
-| `server.py` | HTTP routing, delayed responses and in-memory sessions and export jobs. A session is bound to a generated account and role. |
+| `server.py` | HTTP routing, delayed responses and in-memory sessions and persistent export jobs. A session is bound to a generated account and role. |
 | `stats.py`, `crypto.py` | Encrypted, signed, hash-chained JSONL records. The operator private key stays offline. |
 | `tools/` | Key generation, offline verification and decryption, and per-peer summaries. |
 | Container files | A single standalone service with a state volume and a read-only operator public key mount. |
 
 The generator shares linked records across HTML, JSON and backup manifests. Login tokens and job IDs change at
-runtime. A restart clears sessions and jobs. The SQLite store holds scoped account data.
+runtime. A restart clears sessions and preserves export snapshots. The SQLite store holds scoped account data.
 There is no site template system or upstream adapter.
 
 [FND-2 merged](https://github.com/jwilliams99/loopwell/pull/2). It separates

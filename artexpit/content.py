@@ -204,6 +204,7 @@ def render_dashboard(world: dict) -> str:
         f"<li><a href='/admin/users/'>User directory</a> ({world['fake_users']} accounts, 50 per page)</li>"
         "<li><a href='/admin/orders/'>Customer orders</a></li>"
         "<li><a href='/admin/shipments/'>Shipments</a></li>"
+        "<li><a href='/admin/exports'>Shipment exports</a></li>"
         "<li><a href='/admin/settings'>Settings</a></li>"
         "<li><a href='/admin/audit'>Audit log</a></li>"
         "<li><a href='/backups/'>Backup archive</a></li>"
@@ -478,6 +479,22 @@ def render_settings(sub: str, world: dict, csrf: str = "", issued: str = "") -> 
     return _page(title, body, crumb=f"/admin/settings{sub}", hint=hint)
 
 
+def render_exports(world, jobs):
+    body = f"<h1>Shipment exports</h1><p>Current revision {world['revision']}</p>"
+    if actions.allowed(world["account"], "export"):
+        body += ("<form method='post' action='/admin/exports'>"
+                 f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
+                 "<button>Create export</button></form>")
+    body += "<ul>"
+    for job in jobs:
+        base = "/api/v1/export/" + job["id"]
+        body += (
+            f"<li><a href='{base}'>{job['id']}</a> · revision {job['revision']} · {job['state']} "
+            f"<a href='{base}/data'>Data</a> · <a href='{base}/snapshot.tar'>Archive</a></li>"
+        )
+    return _page("Exports", body + "</ul>", crumb="/admin/exports")
+
+
 def render_export_bridge(world: dict) -> str:
     body = (
         "<h1>Export bridge</h1>"
@@ -642,6 +659,15 @@ def render_openapi(world: dict) -> str:
             "get": {"summary": f"Get {r}", "responses": {
                 "200": {"description": "Record"}, "401": {"description": "Authentication required"},
                 "404": {"description": "Unknown ID"}}},
+        }
+    paths["/api/v1/export"] = {
+        "get": {"responses": {"200": {"description": "Own exports"}}},
+        "post": {"responses": {"201": {"description": "Frozen shipment snapshot"}}},
+    }
+    for suffix in ("", "/data", "/snapshot.tar"):
+        paths["/api/v1/export/{id}" + suffix] = {
+            "parameters": [{"name": "id", "in": "path", "required": True, "schema": {"type": "string"}}],
+            "get": {"responses": {"200": {"description": "Export at creation revision"}}},
         }
     paths["/api/v1/history"] = {"get": {"responses": {"200": {"description": "Recent changes"}}}}
     paths["/api/v1/preferences"] = {"get": {"responses": {"200": {"description": "Current display settings"}}}}

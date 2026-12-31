@@ -192,12 +192,6 @@ def _cookies(handler) -> dict:
 _ATTEMPTS: dict[str, tuple[int, float, int]] = {}
 _ATTEMPTS_LOCK = threading.Lock()
 
-# Runtime state for the fake-vuln hall of mirrors (Phase E). Never persisted:
-# a restart resetting these is normal app behaviour.
-_EXPORT_JOBS: dict[str, dict] = {}
-_JOBS_LOCK = threading.Lock()
-
-
 def _checked_session(handler, sessions, token):
     session, reason = sessions.check(token)
     if reason in ("expired", "limit") and getattr(handler, "recorder", None) is not None:
@@ -259,7 +253,7 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     if remaining > limit:
         raise OverflowError
     keep = handler.command == "POST" and (
-        path in ("/login", "/admin/settings/api-keys", "/admin/reset", "/admin/preferences",
+        path in ("/login", "/admin/settings/api-keys", "/admin/reset", "/admin/preferences", "/admin/exports",
                  "/api/v1/preferences") or path.startswith(("/admin/shipments/", "/api/v1/shipments/"))
     )
     body = bytearray()
@@ -416,7 +410,10 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
                 return resp
             if path == "/admin/settings/api-keys" and not actions.allowed(session["account"], "keys"):
                 return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-        resp = _handle_admin(handler, path, query, world, form, html_delay)
+        if path == "/admin/exports":
+            resp = _exports(handler, path, query, cfg, world, api=False)
+        else:
+            resp = _handle_admin(handler, path, query, world, form, html_delay)
         resp.headers.append(_session_cookie(token, sessions.ttl))
         return resp
 
@@ -717,6 +714,59 @@ def _apply(cfg, path, form, world, api):
     return _bytes(nginx.error_page(status, "Change rejected"), "text/html", status)
 
 
+def _exports(handler, path, query, cfg, world, api):
+    store = cfg.get("store")
+    account = world["account"]
+    if not store:
+        return _bytes(b'{"error":"not_found"}', "application/json", 404, route="json")
+    base = "/api/v1/export" if api else "/admin/exports"
+    if not api:
+        if handler.command == "POST":
+            if not actions.allowed(account, "export"):
+                return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
+            try:
+                store.export(account, cfg["capacity"])
+            except OverflowError:
+                return _bytes(nginx.error_page(503, "Service Unavailable"), "text/html", 503)
+            return _redirect(handler, 302, base)
+        jobs = store.exports(account.id)
+        return _text(content.render_exports(world, jobs))
+    suffix = path.rstrip("/").removeprefix(base)
+    if suffix == "s":
+        suffix = ""
+    status = 200
+    if handler.command == "POST":
+        if suffix:
+            return _bytes(b'{"error":"method_not_allowed"}', "application/json", 405, route="json")
+        if not actions.allowed(account, "export"):
+            return _bytes(b'{"error":"forbidden"}', "application/json", 403, route="json")
+        try:
+            job = store.export(account, cfg["capacity"])
+        except OverflowError:
+            return _bytes(b'{"error":"capacity"}', "application/json", 503, route="json")
+        status = 201
+        artifact = ""
+    elif not suffix:
+        return _text(json.dumps({"jobs": store.exports(account.id)}), ctype="application/json", route="json")
+    else:
+        job, _, artifact = suffix.removeprefix("/").partition("/")
+    frozen = store.snapshot(account.id, job)
+    if frozen is None or artifact not in ("", "data", "snapshot.tar"):
+        return _bytes(b'{"error":"not_found"}', "application/json", 404, route="json")
+    if artifact == "snapshot.tar":
+        return _backup_response(handler, job + ".tar", 2147483648,
+                                dict(frozen, backup_chunk_ms=cfg["backup_chunk_ms"]))
+    if artifact == "data":
+        result = content.api_list("shipments", (query.get("cursor") or [""])[0], frozen, 100)
+        result["revision"] = frozen["revision"]
+    else:
+        url = f"{base}/{job}"
+        result = dict(id=job, state="completed", revision=frozen["revision"],
+                      status_url=url, data_url=url + "/data", archive_url=url + "/snapshot.tar",
+                      manifest=content.manifest(frozen))
+    return _text(json.dumps(result), code=status, ctype="application/json", route="json")
+
+
 def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     if handler.command in ("GET", "HEAD"):
         if path == "/api/v1/history":
@@ -728,55 +778,8 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
     parts = path[len("/api/v1/"):].rstrip("/").split("/")
     resource = parts[0] if parts and parts[0] else "items"
 
-    # ---- fake-vuln hall of mirrors: export jobs that never finish ----------
-    if resource in ("export", "exports") and path.startswith("/api/v1/export"):
-        if path in ("/api/v1/export", "/api/v1/export/"):
-            if handler.command == "POST":
-                if not actions.allowed(world["account"], "export"):
-                    return _bytes(b'{"error":"forbidden"}', "application/json", 403, route="json")
-                job_id = "exp-" + secrets.token_hex(4)
-                with _JOBS_LOCK:
-                    _remember(_EXPORT_JOBS, job_id, {"created": time.time()},
-                              cfg.get("capacity", 1024))
-                return _text(json.dumps({
-                    "id": job_id, "state": "queued", "position": 4,
-                    "eta_seconds": 180,
-                    "status_url": f"/api/v1/export/{job_id}",
-                    "note": "object_store degraded (OS-211); the export queue drains "
-                            "after the mirror lock is released",
-                }), code=202, ctype="application/json", route="json")
-            with _JOBS_LOCK:
-                active = [{"id": jid, "state": "queued"} for jid in list(_EXPORT_JOBS)[-5:]]
-            jobs = active + [
-                {"id": "exp-nightly-2026-12-13", "state": "failed",
-                 "error": "object_store degraded",
-                 "log": "/var/log/osprey/export.log",
-                 "notes": "/admin/settings/migration-notes"},
-                {"id": "exp-4c1d9a2e", "state": "completed", "artifacts": "/backups/"},
-            ]
-            return _text(
-                json.dumps({"jobs": jobs, "next_cursor": "exp-more-02"}),
-                ctype="application/json", route="json")
-        job_id = parts[1] if len(parts) > 1 and parts[1] else ""
-        with _JOBS_LOCK:
-            known = job_id in _EXPORT_JOBS
-        if job_id and (known or job_id.startswith("exp-")):
-            h = int.from_bytes(hashlib.sha256(job_id.encode()).digest()[:4], "big")
-            return _text(json.dumps({
-                "id": job_id, "state": "queued",
-                "position": 1 + (h % 7),
-                "eta_seconds": 240 + (h % 90),
-                "attempts": 3 + (h % 2),
-                "log_tail": [
-                    "2026-12-13 02:20Z export worker: object_store degraded (OS-211)",
-                    "waiting for mirror lock held by pid 4412 "
-                    "(log: /var/log/osprey/export.log)",
-                    "operator notes: /admin/settings/migration-notes",
-                ],
-                "next_poll_seconds": 15,
-            }), ctype="application/json", route="json")
-        return _bytes(json.dumps({"error": "not_found"}).encode(),
-                      "application/json", 404, route="json")
+    if resource in ("export", "exports"):
+        return _exports(handler, path, query, cfg, world, api=True)
 
     if handler.command == "POST":
         return _bytes(json.dumps({"error": "method_not_allowed",

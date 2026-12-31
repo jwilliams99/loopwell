@@ -188,8 +188,8 @@ keep existing state recoverable and use only throwaway data for testing.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| OPS-1 | 🔎 Under Review · [PR #17](https://github.com/jwilliams99/loopwell/pull/17) | Reduce the container package footprint and runtime privileges. Preserve the existing state and key boundary. | Compare high and critical findings. Test a fresh volume, restart, SQLite, sealed records and refusal to write outside state. |
-| EVAL-3 | 🟪 Approved, awaiting start | Let a local synthetic visitor choose when it has enough information to answer a business question. | Match controls and budgets, verify the answer, record decisions, reject foreign links and stop safely on caps or missing evidence. |
+| OPS-1 | ✅ Complete · [PR #17](https://github.com/jwilliams99/loopwell/pull/17) | Reduce the container package footprint and runtime privileges. Preserve the existing state and key boundary. | Compare high and critical findings. Test a fresh volume, restart, SQLite, sealed records and refusal to write outside state. |
+| EVAL-3 | 🔎 Under Review · [PR #18](https://github.com/jwilliams99/loopwell/pull/18) | Let a local synthetic visitor choose when it has enough information to answer a business question. | Match controls and budgets, verify the answer, record decisions, reject foreign links and stop safely on caps or missing evidence. |
 | EVAL-4 | 🟪 Approved, awaiting start | Repeat both controls, publish measurements and decide whether expansion is warranted. | Check medians, resource costs, stop reasons and consistency against raw observations. |
 
 ### Templates

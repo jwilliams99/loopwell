@@ -35,3 +35,35 @@ shutdown. Peak RSS includes process setup. Storage excludes temporary keys.
 Body bytes exclude headers. Scheduling, signing and filesystem flushes vary.
 The scripted client fixes the request count. Its results establish a
 regression baseline and cannot predict how long an autonomous visitor stays.
+
+## Directory decision task
+
+To reproduce the follow-up, use the commands below. Each invocation runs
+three pairs in separate processes, with the finite control first. The
+visitor signs in and looks for one employee's role. Both fixtures have
+the same 120 employees and world seed. The finite control shows one
+complete table. Osprey shows 50 rows per page and offers a search form.
+
+```sh
+for policy in lookup browse; do
+  for employee in 25 75 115; do
+    python3 -B tools/benchmark.py --scenario "$policy" --employee "$employee" --repeat 3
+  done
+done
+```
+
+The visitor only uses the dashboard directory link and paths for the
+visible controls. It stops on a unique matching row. If the first page
+has no match, `lookup` uses exact ID search when offered. `browse` uses
+the next page link. Neither guesses a profile URL. The harness checks
+the answer against the fixture after timing and records the selected
+paths. Sealed events omit queries, so only the path component can be
+reconciled alongside counts and byte totals.
+
+Keep the same delay, time, request, response and cost limits as the
+profile task. Compare the ratio of medians across all nine completed
+runs per fixture for each policy. Report other stops separately. Given
+these layouts, the four-request control and a maximum of six requests
+on Osprey limit the request ratio to 1.50×. This measures the cost of
+pagination and search. It cannot establish 10× engagement or predict
+an autonomous visitor's behaviour.

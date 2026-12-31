@@ -69,6 +69,20 @@ class Response:
         self.drip_ms = drip_ms
         self.chunk_size = chunk_size
 
+    def body_chunks(self):
+        """Group generated data into the configured write size and a final tail."""
+        buf = bytearray()
+        for chunk in self.chunks:
+            buf.extend(chunk)
+            offset = 0
+            while len(buf) - offset >= self.chunk_size:
+                yield buf[offset:offset + self.chunk_size]
+                offset += self.chunk_size
+            if offset:
+                del buf[:offset]
+        if buf:
+            yield buf
+
 
 def _text(body: str, code: int = 200, ctype: str = "text/html; charset=utf-8",
           headers=None, route: str = "html", drip_ms=None) -> Response:
@@ -202,7 +216,6 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     host = handler.headers.get("Host", "localhost")
     world = {"fake_users": cfg["fake_users"]}
     html_delay = cfg["drip_ms"]
-    req_delay = cfg["request_delay_ms"] / 1000
 
     # ---- method discipline ---------------------------------------------------
     bad = _method_response(handler, path, method)
@@ -297,6 +310,11 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
         token = cookies.get(persona.SESSION_COOKIE)
         session, reason = sessions.check(token or "") if token else (None, "missing")
         if session is None:
+            if reason in ("expired", "limit") and TarpitHandler.recorder is not None:
+                TarpitHandler.recorder.record_event(
+                    f"session_{reason}", peer=handler.client_address[0],
+                    metrics_version=stats.METRICS_VERSION,
+                )
             return _redirect(handler, 302,
                              f"{persona.LOGIN_PATH}?next={urllib.parse.quote(path)}")
         return _handle_admin(handler, path, query, world, cfg, html_delay)
@@ -517,8 +535,6 @@ def _handle_login(handler, cfg, sessions, query, cookies) -> Response:
         with _ATTEMPTS_LOCK:
             _ATTEMPTS[peer] = 0
         token = sessions.create()
-        if TarpitHandler.recorder is not None:
-            TarpitHandler.recorder.record_session("created", peer, username)
         target = (query.get("next") or query.get("redirect") or ["/admin/"])[0]
         if not target.startswith("/") or target.startswith("//"):
             target = "/admin/"
@@ -529,14 +545,11 @@ def _handle_login(handler, cfg, sessions, query, cookies) -> Response:
     else:
         with _ATTEMPTS_LOCK:
             _ATTEMPTS[peer] = attempts + 1
-        if TarpitHandler.recorder is not None:
-            TarpitHandler.recorder.record_session("failed", peer, username)
         resp = _text(content.render_login(secrets.token_hex(16), why))
-        if TarpitHandler.recorder is not None:
-            TarpitHandler.recorder.record_event(
-                "auth", outcome="ok" if ok else "failure",
-                username=username, peer=peer,
-                duration_ms=round((time.monotonic() - started) * 1000))
+    if TarpitHandler.recorder is not None:
+        TarpitHandler.recorder.record_session(
+            "created" if ok else "failed", peer, username,
+            duration_ms=round((time.monotonic() - started) * 1000))
     return resp
 
 
@@ -722,7 +735,7 @@ class TarpitHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass  # quiet; the sealed record is the log
 
-    def _respond(self, resp: Response) -> None:
+    def _send_headers(self, resp: Response) -> None:
         self.send_response(resp.code)
         self.send_header("Content-Type", resp.ctype)
         if resp.code not in (204, 304):
@@ -731,29 +744,34 @@ class TarpitHandler(BaseHTTPRequestHandler):
         for k, v in resp.headers:
             self.send_header(k, v)
         self.end_headers()
-        if self.command == "HEAD" or resp.code in (204, 304):
-            return
+
+    def _respond(self, resp: Response) -> tuple[int, bool]:
+        """Return body bytes accepted by the socket and whether the reply finished."""
         drip = resp.drip_ms
         if drip is None:
             drip = self.cfg["drip_ms"] if resp.route == "html" else 0
-        cs = resp.chunk_size
         sent = 0
-        buf = bytearray()
         try:
-            for chunk in resp.chunks:
-                buf += chunk
-                while len(buf) >= cs:
-                    self.wfile.write(bytes(buf[:cs]))
-                    self.wfile.flush()
-                    buf = buf[cs:]
-                    sent += cs
-                    if drip and sent < resp.length:
-                        time.sleep(drip / 1000)
-            if buf:
-                self.wfile.write(bytes(buf))
-                self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError):
-            return
+            self._send_headers(resp)
+            if self.command == "HEAD" or resp.code in (204, 304):
+                return 0, True
+            for chunk in resp.body_chunks():
+                # sendall() hides progress within the final interrupted chunk.
+                pending = memoryview(chunk)
+                while pending:
+                    written = self.connection.send(pending)
+                    if not written:
+                        raise BrokenPipeError
+                    sent += written
+                    pending = pending[written:]
+                if drip and sent < resp.length:
+                    time.sleep(drip / 1000)
+        except OSError:
+            self.close_connection = True
+            return sent, False
+        if sent != resp.length:
+            self.close_connection = True
+        return sent, sent == resp.length
 
     def _serve(self) -> None:
         started = time.monotonic()
@@ -769,13 +787,14 @@ class TarpitHandler(BaseHTTPRequestHandler):
             time.sleep(self.cfg["request_delay_ms"] / 1000)
         elif resp.route == "json":
             time.sleep(0.15)
-        self._respond(resp)
+        sent, completed = self._respond(resp)
         if self.recorder is not None:
             self.recorder.record(
                 "http-request", method=self.command, path=path,
                 status=resp.code, peer=self.client_address[0],
                 ua=self.headers.get("User-Agent", ""),
-                bytes=resp.length, route=resp.route,
+                metrics_version=stats.METRICS_VERSION, bytes=sent,
+                declared_bytes=resp.length, completed=completed, route=resp.route,
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
 

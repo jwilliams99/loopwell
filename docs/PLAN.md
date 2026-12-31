@@ -1,7 +1,7 @@
 Created: 2026-12-16 09:17 Australia/Sydney\
 Completed: Not completed\
-Approved by: jwilliams99 (FND-1)\
-Approved date: 2026-12-31 11:22 Australia/Sydney\
+Approved by: jwilliams99 (FND-1 and FND-2)\
+Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2)\
 Mirrors: None
 
 # ArtexPit — master roadmap
@@ -119,6 +119,9 @@ The generator already shares user details through `user_for`. Other resources
 can disagree between lists and details. Login tokens and job IDs change at
 runtime. A restart clears sessions and jobs. There is no persistent business
 database, site template system or upstream adapter.
+
+**FND-2 is in progress.** Measure body writes and login attempts separately
+from legacy records. Record session expiry and request limits once.
 
 ### Baseline checked on 30 December 2026
 

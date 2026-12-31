@@ -17,6 +17,9 @@ from pathlib import Path
 
 from . import crypto
 
+# Version of the measurement fields inside the sealed payload.
+METRICS_VERSION = 2
+
 
 def _read_pem(path: Path) -> tuple[bytes, str]:
     data = path.read_bytes()
@@ -102,5 +105,6 @@ class Recorder:
     def record_event(self, event: str, **fields) -> None:
         self.record(event, **fields)
 
-    def record_session(self, outcome: str, peer: str, username: str) -> None:
-        self.record("auth", outcome=outcome, peer=peer, username=username)
+    def record_session(self, outcome: str, peer: str, username: str, duration_ms: int) -> None:
+        self.record("auth", metrics_version=METRICS_VERSION, outcome=outcome,
+                    peer=peer, username=username, duration_ms=duration_ms)

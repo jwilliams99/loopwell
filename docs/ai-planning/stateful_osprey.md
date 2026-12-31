@@ -1,7 +1,7 @@
 Created: 2026-12-30 17:18 Australia/Sydney\
 Completed: Not completed\
-Approved by: jwilliams99 (FND-1)\
-Approved date: 2026-12-31 11:22 Australia/Sydney\
+Approved by: jwilliams99 (FND-1 and FND-2)\
+Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2)\
 Mirrors: None
 
 # Stateful Osprey Logistics
@@ -80,7 +80,7 @@ and changes to sibling projects are outside this plan.
 
 ### Delivery rules
 
-FND-1 is approved for implementation and review. Later units remain
+FND-1 and FND-2 are approved for separate reviews from main. Later units remain
 proposed. Keep the approved plan in Git. Recheck these gates
 against the implementation before each phase starts. Work in the order below.
 The first five phases deliver the standalone simulator. The last two are
@@ -99,15 +99,15 @@ all its units have merged and their acceptance criteria have been verified.
 
 ### Foundations
 
-**Phase 1 · 🔵 Not Started**
+**Phase 1 · 🟡 In Progress**
 
 Correct the measured baseline before adding state. Preserve the existing
 public paths, fast nginx-style 404s, range responses and loopback defaults.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| FND-1 | 🟪 Approved, ready to start | Exercise HTTP dispatch. Logout clears the session and redirects. GraphQL POST reaches its JSON response. API OPTIONS, PUT, DELETE and PATCH follow the documented method policy. | Send HTTP requests through the handler, check codes, headers, bodies and one sealed request event each. Repeat on a persistent connection. |
-| FND-2 | 📝 Pending Approval | Count body bytes written, one outcome per login attempt and one event per session expiry or limit. Distinguish new measurements from legacy totals. | Verify and summarise synthetic HEAD, 304, range, interrupted and full responses. HEAD on a 2 GiB file must report zero body bytes. One failed login must count once. |
+| FND-1 | 🔎 Under Review · [PR #1](https://github.com/jwilliams99/loopwell/pull/1) | Exercise HTTP dispatch. Logout clears the session and redirects. GraphQL POST reaches its JSON response. API OPTIONS, PUT, DELETE and PATCH follow the documented method policy. | Send HTTP requests through the handler, check codes, headers, bodies and one sealed request event each. Repeat on a persistent connection. |
+| FND-2 | ⏳ In Progress | Count body bytes written, one outcome per login attempt and one event per session expiry or limit. Distinguish new measurements from legacy totals. | Verify and summarise synthetic HEAD, 304, range, interrupted and full responses. HEAD on a 2 GiB file must report zero body bytes. One failed login must count once. |
 | FND-3 | 📝 Pending Approval | Reconcile JSON and HTML delays with configuration. Implement documented idle expiry alongside the request cap. Preserve fast static and missing routes. | Use a controlled clock for expiry, renewal, request cap and delay tests. Measure first byte and completion separately on loopback. |
 | FND-4 | 📝 Pending Approval | Bound connections, request sizes, in-memory collections and disk use. Rotate sealed records with continuity and handle SIGTERM. Document limits and recovery. | Stress small configured limits. Check shutdown, restart, rotation, verification and container reachability using temporary state. |
 | FND-5 | 📝 Pending Approval | Check the advertised record formats against published test vectors and independent implementations. Document compatibility and support for existing records. | Test encryption, signatures and key encoding with disposable fixtures. Require independent review and a versioned migration decision for any incompatibility before relying on new records. |

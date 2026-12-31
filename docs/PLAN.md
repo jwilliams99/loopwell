@@ -1,7 +1,7 @@
 Created: 2026-12-16 09:17 Australia/Sydney\
 Completed: Not completed\
-Approved by: jwilliams99 (FND-1 and FND-2)\
-Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2)\
+Approved by: jwilliams99 (standalone phases 1–5, independent reviews and PRs)\
+Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2), 2026-12-31 11:38 Australia/Sydney (standing approval)\
 Mirrors: None
 
 # ArtexPit — master roadmap
@@ -120,7 +120,7 @@ can disagree between lists and details. Login tokens and job IDs change at
 runtime. A restart clears sessions and jobs. There is no persistent business
 database, site template system or upstream adapter.
 
-[FND-2 is under review](https://github.com/jwilliams99/loopwell/pull/2). It separates
+[FND-2 merged](https://github.com/jwilliams99/loopwell/pull/2). It separates
 body writes and login attempts from legacy records and counts each observed
 session expiry or request limit once.
 
@@ -419,9 +419,9 @@ The following defaults come from `server._config()`. See also [the environment e
 
 The [prior-art check, threat model and delivery rules](ai-planning/stateful_osprey.md#pre-implementation-gates)
 apply to every proposed phase. Keep this roadmap and the linked plan in
-sync when a phase lands. Changes to the deterministic rendering contract
-need explicit approval before persistent views are introduced.
+sync when a phase lands. The approved rendering contract keeps static bytes stable and scopes mutable
+views to a simulation, revision, authorised account and request.
 
 ## Deviations
 
-None recorded
+2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.

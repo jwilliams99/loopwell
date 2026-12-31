@@ -599,6 +599,14 @@ def seal(record: dict, operator_pub: tuple[int, int], server_priv: tuple[int, in
     return out
 
 
+def verify_envelope(sealed: dict, server_pub: tuple[int, int]) -> None:
+    """Check an envelope without access to the operator's private key."""
+    if not rsassa_pss_verify(server_pub[0], server_pub[1],
+                             _canonical_for_signing(sealed),
+                             unb64u(sealed["sig"]["value"])):
+        raise ValueError("server signature invalid")
+
+
 def unseal(sealed: dict, operator_priv_n: int, operator_d: int,
            server_pub: tuple[int, int]) -> dict:
     """Verify the server signature, then decrypt with the operator private key.
@@ -606,10 +614,7 @@ def unseal(sealed: dict, operator_priv_n: int, operator_d: int,
     ``operator_priv_n`` is the operator's own modulus; ``server_pub`` is
     (n, e) of the server key. Returns the original record dict.
     """
-    if not rsassa_pss_verify(server_pub[0], server_pub[1],
-                             _canonical_for_signing(sealed),
-                             unb64u(sealed["sig"]["value"])):
-        raise ValueError("server signature invalid")
+    verify_envelope(sealed, server_pub)
     key = rsa_oaep_decrypt(operator_priv_n, operator_d, unb64u(sealed["enc"]["wrapped_key"]))
     plaintext = aes_gcm_decrypt(key, unb64u(sealed["enc"]["iv"]),
                                 unb64u(sealed["enc"]["ct"]), aad=b"artexpit-v1")

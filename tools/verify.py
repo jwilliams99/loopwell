@@ -12,13 +12,14 @@ then decrypts the payload with the operator private key.
 from __future__ import annotations
 
 import argparse
+import fileinput
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from artexpit import crypto  # noqa: E402
+from artexpit import crypto, stats  # noqa: E402
 
 
 def main() -> None:
@@ -37,7 +38,10 @@ def main() -> None:
     expected_seq: int | None = None
     prev_hash: str | None = None
     out_lines = []
-    with open(args.records) as fh:
+    paths = list(stats.record_files(Path(args.records)))
+    if not paths:
+        ap.error("no record files found")
+    with fileinput.input(files=paths, encoding="utf-8") as fh:
         for lineno, line in enumerate(fh, 1):
             line = line.strip()
             if not line:
@@ -71,6 +75,8 @@ def main() -> None:
         Path(args.out).write_text(text)
     chain = "ok" if chain_ok else "BROKEN"
     print(f"verified+decrypted: {ok}, failed: {bad}, chain: {chain}", file=sys.stderr)
+    if bad:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ keys/
 state/
 *.pem
 records.jsonl*
+records.stopped
 .coverage*
 .mypy_cache/
 .ruff_cache/

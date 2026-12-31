@@ -124,3 +124,33 @@ The initial Trivy scan on PR #3 reported 54 high and zero critical image
 findings. Track base image updates and rescan before any distribution.
 Treat the image as a local test fixture pending review by jwilliams99
 by 14 January 2027.
+
+### Limits and recovery
+
+Use a dedicated state directory per server. Defaults allow 32 concurrent
+connections. Excess sockets close before HTTP dispatch. Inactive socket
+reads and writes time out after 10 seconds. Bodies over 64 KiB receive
+413 and the connection closes. Sessions, login counters and queued jobs
+each keep at most 1,024 entries. The oldest entry leaves first. Issued
+keys use a reserved format and need no retained list. SIGTERM interrupts
+delays, closes active sockets and waits for workers to finish recording.
+The socket timeout bounds inactivity, not the lifetime of an active stream.
+
+The default log budget is eight 16 MiB segments, including the active
+`records.jsonl`. Use at least two. Closed segments end in a 20-digit
+sequence number. No records are automatically deleted. Copy closed
+segments to protected offline storage regularly. Keep the active file
+and server keys together. Check free space separately for keys, database
+files and filesystem overhead.
+
+1. Stop the service on a recording fault. Requests already in flight can
+   finish without a record. Subsequent requests return 503. A write failure
+   creates `records.stopped` when the filesystem allows it.
+2. Preserve the original state. Verify a copy with all numbered segments
+   and the active file in the same directory using the command above.
+   A missing prefix gives a broken chain. Investigate any break before
+   restarting. Restore damaged data from verified backups.
+3. Move verified closed segments offline or raise the limits. Leave the
+   latest intact record in place. After restoring space, move the fault
+   marker out of the state directory to acknowledge the incident, then
+   restart. The server verifies retained signatures and links at startup.

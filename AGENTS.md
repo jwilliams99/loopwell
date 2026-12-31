@@ -58,6 +58,7 @@ tests/
 docs/
   PLAN.md      # master plan (source of truth for roadmap)
   design.md    # design notes
+release/     # build and verify private preview bundles outside the runtime
 Dockerfile / docker-compose.yml   # container packaging (env-driven)
 .env.example   # all configurable knobs
 ```
@@ -135,6 +136,7 @@ roundtrip. Keep runtime smoke checks on a scratch port with a throwaway key.
 
 ## Gotchas
 
+- Keep `.local-preview/` bundles out of Git and signing keys outside the checkout.
 - Generated/secret material (`keys/`, `state/`, `*.pem`, `records.jsonl`,
   `.env`, `__pycache__/`, `.openchamber/`) must never be committed.
 - `state/server-key.pem` is generated on first start; keep it stable so the

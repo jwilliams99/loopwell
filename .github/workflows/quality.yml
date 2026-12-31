@@ -35,7 +35,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
           python3 -B .github/gates.py coverage "$RUNNER_TEMP/base"
       - name: Scan application code
-        run: pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config p/python --severity ERROR --error artexpit tools
+        run: pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config p/python --severity ERROR --error artexpit tools release
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

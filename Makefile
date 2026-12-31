@@ -1,6 +1,10 @@
-PY = artexpit tools tests .github/gates.py
-.PHONY: radon-check complexity-check length-check black-check isort-check check tests lint format types secrets hygiene complexity audit duplication
-check: tests secrets lint format types hygiene complexity audit duplication
+PY = artexpit tools tests release .github/gates.py
+.PHONY: shell-check radon-check complexity-check length-check black-check isort-check check tests lint format types secrets hygiene complexity audit duplication
+check: tests secrets lint format types hygiene complexity audit duplication shell-check
+
+shell-check:
+	shellcheck release/*.sh
+	shfmt -i 4 -sr -d release/*.sh
 
 tests:
 	python3 -B .github/gates.py test
@@ -25,9 +29,9 @@ radon-check:
 complexity-check:
 	ruff check --select C901,PLR0913,PLR0915 $(PY)
 length-check:
-	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py .github/gates.py
+	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py release/*.py .github/gates.py
 audit:
 	python3 -B .github/gates.py locks
 	pip-audit --strict --disable-pip --require-hashes -r requirements.txt -r .github/requirements.txt
 duplication:
-	npx --yes --ignore-scripts jscpd@5.4.1 --format python --min-tokens 50 --threshold 5 artexpit tests tools
+	npx --yes --ignore-scripts jscpd@5.4.1 --format python --min-tokens 50 --threshold 5 artexpit tests tools release

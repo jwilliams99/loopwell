@@ -22,7 +22,9 @@ establish the history of every line before import.
 | 18 other files at baseline | Build configuration, hooks, CI, instructions and dependency locks. The README now links to an external experiment in place of reproducing the post. References do not grant rights to linked works. |
 
 The licence, two notices, this review and the preview notes supplement
-the baseline. The [Apache text](https://www.apache.org/licenses/LICENSE-2.0.txt)
+the baseline. The subsequent [local verification tools](../release/README.md)
+and tests are original project code. They stay outside the runtime image,
+as do the generated private bundles. The [Apache text](https://www.apache.org/licenses/LICENSE-2.0.txt)
 has SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
 The [nginx text](https://nginx.org/LICENSE) retains the upstream terms
 with trailing whitespace removed.

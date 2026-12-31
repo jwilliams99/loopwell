@@ -1,4 +1,5 @@
 **
+!requirements.txt
 !artexpit/
 artexpit/**
 !artexpit/*.py

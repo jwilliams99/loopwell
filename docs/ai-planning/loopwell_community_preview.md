@@ -92,14 +92,15 @@ remain unchanged.
 
 ## Phase 2 — protect existing installations
 
-**🔵 Not Started** · Keep the runtime standard-library only until the
-dependency controls land. REL-5 awaits the owner’s decision on updating
-the [standard-library rule](../../AGENTS.md#conventions-keep-these) to allow
-reviewed, locked and audited packages.
+**🟡 In Progress** · The owner approved the [dependency rule](../../AGENTS.md#conventions-keep-these)
+and PyCA cryptography. REL-5 prepares installs before REL-6 changes the
+record implementation. Rechecked the existing Makefile, Python jobs,
+image and restart check against `ecb6340`. Keep the application and
+offline reader on the same runtime lock.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| REL-5 | ⏸️ On Hold | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
+| [REL-5](https://github.com/jwilliams99/loopwell/pull/33) | 🔎 Under Review | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
 | REL-6 | ⏸️ On Hold | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
 | REL-7 | ⏸️ On Hold | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
 
@@ -143,3 +144,12 @@ build and review process until the release decision.
   other repositories.
 - Requires re-approval. Yes. Re-approved for local testing only by
   jwilliams99 on 2026-12-31 14:37 Australia/Sydney.
+
+### 2026-12-31 16:32 Australia/Sydney · REL-5
+
+- Recorded by Codex. The standard-library restriction prevented the
+  planned move to a maintained library. The owner approved PyCA
+  cryptography and a separate commit updating the repository rules.
+- Impact and remedy. Review, pin and audit the complete Python dependency
+  set. Require verified wheels and test offline. No record format change.
+- Requires re-approval. Yes. Approved by jwilliams99 on 31 December 2026.

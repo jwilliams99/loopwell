@@ -16,7 +16,7 @@ locally. Its accounts, SQLite state, linked records, exports and sealed
 telemetry are the starting point. The [image review](image-review.md) found two open SQLite advisories.
 Distribution remains blocked.
 The first four preview PRs are merged. The [CI checks](../README.md#developer-checks)
-are blocking. The next step is dependency management. Recheck the local
+are blocking. [Dependency controls](../README.md#python-dependencies) are in progress. Recheck the local
 image by 14 January 2027 and verify fixes before distribution.
 
 ## Release milestones

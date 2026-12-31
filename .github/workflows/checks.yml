@@ -21,6 +21,11 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: ${{ matrix.python }}
+      - name: Verify locks and install runtime wheels
+        run: |
+          python3 -B .github/gates.py locks
+          python3 -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+          python3 -m pip check
       - name: Check clean and populated database migrations
         run: python3 -B -m unittest discover -s tests -p test_storage.py -v
       - run: make tests

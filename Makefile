@@ -27,6 +27,7 @@ complexity-check:
 length-check:
 	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py .github/gates.py
 audit:
-	pip-audit --strict -r .github/quality.txt
+	python3 -B .github/gates.py locks
+	pip-audit --strict --disable-pip --require-hashes -r requirements.txt -r .github/requirements.txt
 duplication:
 	npx --yes --ignore-scripts jscpd@5.4.1 --format python --min-tokens 50 --threshold 5 artexpit tests tools

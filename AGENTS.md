@@ -63,6 +63,8 @@ Dockerfile / docker-compose.yml   # container packaging (env-driven)
 
 ## Running
 
+Follow the [locked install instructions](README.md#python-dependencies) first.
+
 ```sh
 python3 tools/keygen.py --out-dir ~/keys/artexpit      # once, offline
 cp .env.example .env                                    # then edit paths

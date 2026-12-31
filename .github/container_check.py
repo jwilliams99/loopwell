@@ -3,6 +3,8 @@ import os
 import sys
 from pathlib import Path
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
 from artexpit import content, crypto, server, stats
 
 state = Path("/state")
@@ -11,6 +13,10 @@ assert os.getuid() != 0, "runtime must be unprivileged"
 assert not os.access("/app", os.W_OK), "the application must be read-only"
 assert os.access(state, os.W_OK), "state volume must be writable"
 assert not (state / "operator.pem").exists()
+# Exercise the native library on both offline starts.
+cipher = AESGCM(AESGCM.generate_key(bit_length=256))
+nonce = os.urandom(12)
+assert cipher.decrypt(nonce, cipher.encrypt(nonce, b"check", None), None) == b"check"
 if first:
     n, e, d = crypto.generate_rsa_key(1024)
     key = state / "server-key.pem"

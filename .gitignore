@@ -9,5 +9,7 @@ records.stopped
 .ruff_cache/
 *.sqlite*
 __pycache__/
+.venv/
+wheels/
 .env
 .openchamber/

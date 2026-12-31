@@ -11,7 +11,7 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**Start with REL-1.** The first deadline is **14 January 2027**.
+**Phase 1 is under way.** The first deadline is **14 January 2027**.
 jwilliams99 owns the [advisory period and image review](../../README.md#developer-checks).
 Complete phase 1 by then. If either obligation slips, keep distribution
 on hold and record the blocker and owner. Do not silently extend the deadline.
@@ -63,10 +63,17 @@ settings. A schema or record-format change would require a revised plan.
 findings before applying fixes. Record an owner and expiry for any
 authorised exception in the README.
 
+The Python 3.12 baseline before REL-2 was 12 Ruff findings, 13 files
+requiring Black, nine requiring isort, 24 type errors and two unused
+test fixture arguments. REL-3 covers complexity and file length,
+including the effect of applying the agreed formatter. The REL-2 rerun
+passed lint, formatting, imports, typing and unused-code checks across
+36 Python files.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | 🔎 Under Review | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
-| REL-2 | ⏸️ On Hold | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
+| [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | ✅ Complete | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
+| [REL-2](https://github.com/jwilliams99/loopwell/pull/29) | 🔎 Under Review | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
 | REL-3 | ⏸️ On Hold | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
 | REL-4 | ⏸️ On Hold | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
 

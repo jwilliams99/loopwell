@@ -62,19 +62,21 @@ class Company(unittest.TestCase):
 
 class Views(unittest.TestCase):
     def setUp(self):
-        from artexpit import server
         from test_tarpit import CFG
+
+        from artexpit import server
 
         self.cfg = dict(CFG, fake_users=3, seed="fixture")
         self.sessions = server.Sessions(900, 200)
         self.headers = {
-            "Cookie": "os_session=" + self.sessions.create(server.Account(1, "dispatcher")),
-
+            "Cookie": "os_session="
+            + self.sessions.create(server.Account(1, "dispatcher")),
         }
 
     def fetch(self, path, status=200):
-        from artexpit import server
         from test_tarpit import FakeHandler, resp_body
+
+        from artexpit import server
 
         response = server.handle(
             FakeHandler(path, headers=self.headers), self.cfg, self.sessions
@@ -86,7 +88,9 @@ class Views(unittest.TestCase):
         model = World("fixture", 3)
         self.fetch("/admin/settings")
         self.fetch("/admin/settings/api-keys")
-        self.assertEqual(json.loads(self.fetch("/backups/MANIFEST.txt"))["world"], model.identity)
+        self.assertEqual(
+            json.loads(self.fetch("/backups/MANIFEST.txt"))["world"], model.identity
+        )
         schema = json.loads(self.fetch("/api/openapi.json"))
         self.assertIn("3 accounts", self.fetch("/admin/"))
         self.assertNotIn("/admin/users/4", self.fetch("/sitemap.xml"))

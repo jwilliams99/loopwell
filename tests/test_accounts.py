@@ -7,9 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 
+from test_tarpit import CFG, FakeHandler, resp_body
+
 from artexpit import content, server
 from artexpit.storage import Store
-from test_tarpit import CFG, FakeHandler, resp_body
 
 
 class Browser:

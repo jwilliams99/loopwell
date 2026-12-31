@@ -44,7 +44,9 @@ def generate_server_keys(state_dir: Path) -> None:
         raise ValueError("restore the original server key pair before starting")
     n, e, d = crypto.generate_rsa_key(4096)
     p, q = crypto._factor_pair(n, e, d)
-    with os.fdopen(os.open(keys, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w") as fh:
+    with os.fdopen(
+        os.open(keys, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w"
+    ) as fh:
         fh.write(crypto.private_key_pem(n, e, d, p, q))
     pub.write_text(crypto.public_key_pem(n, e))
     os.chmod(keys, 0o600)
@@ -68,8 +70,14 @@ class Recorder:
 
     GENESIS = "0" * 64
 
-    def __init__(self, operator_pub: tuple[int, int], server_key_pem: Path,
-                 records_path: Path, segment_bytes: int = 16777216, segments: int = 8):
+    def __init__(
+        self,
+        operator_pub: tuple[int, int],
+        server_key_pem: Path,
+        records_path: Path,
+        segment_bytes: int = 16777216,
+        segments: int = 8,
+    ):
         self.segment_bytes = segment_bytes
         self.segments = segments
         if segments < 2:
@@ -88,7 +96,9 @@ class Recorder:
         """Resume an existing chain after a restart (or start at seq 1)."""
         paths = list(record_files(self.records_path))
         self.closed = sum(p != self.records_path for p in paths)
-        if self.closed >= self.segments or any(p.stat().st_size > self.segment_bytes for p in paths):
+        if self.closed >= self.segments or any(
+            p.stat().st_size > self.segment_bytes for p in paths
+        ):
             raise OSError("existing records exceed configured capacity")
         seq = None
         prev = self.GENESIS
@@ -100,16 +110,22 @@ class Recorder:
                     sealed = json.loads(line)
                     if not isinstance(sealed, dict):
                         raise ValueError("invalid sealed record")
+                    expected_prev: str | None = prev
                     if seq is None:
                         seq = sealed.get("seq", 1)
                         if seq != 1:
-                            prev = sealed.get("prev")
-                    if sealed.get("seq", seq) != seq or sealed.get("prev", prev) != prev:
+                            expected_prev = sealed.get("prev")
+                    if (
+                        sealed.get("seq", seq) != seq
+                        or sealed.get("prev", expected_prev) != expected_prev
+                    ):
                         raise ValueError("record sequence or previous hash mismatch")
                     crypto.verify_envelope(sealed, self.server_key[:2])
                     prev = crypto.chain_hash(sealed)
                     seq += 1
-            if path != self.records_path and (seq is None or not path.name.endswith(f".{seq-1:020d}")):
+            if path != self.records_path and (
+                seq is None or not path.name.endswith(f".{seq-1:020d}")
+            ):
                 raise ValueError("invalid closed segment")
         return seq or 1, prev
 
@@ -130,15 +146,22 @@ class Recorder:
             os.fsync(fh.fileno())
 
     def record(self, event: str, **fields) -> None:
-        rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               "event": event, **fields}
+        rec = {
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "event": event,
+            **fields,
+        }
         with self._lock:
             if self.failed:
                 raise OSError("recording suspended")
             seq, prev = self._seq, self._prev
-            sealed = crypto.seal(rec, self.operator_pub,
-                                 (self.server_key[0], self.server_key[2]),
-                                 seq=seq, prev=prev)
+            sealed = crypto.seal(
+                rec,
+                self.operator_pub,
+                (self.server_key[0], self.server_key[2]),
+                seq=seq,
+                prev=prev,
+            )
             line = json.dumps(sealed, separators=(",", ":")) + "\n"
             try:
                 self._append(line.encode(), seq)
@@ -153,6 +176,14 @@ class Recorder:
     def record_event(self, event: str, **fields) -> None:
         self.record(event, **fields)
 
-    def record_session(self, outcome: str, peer: str, account_id: str, duration_ms: int) -> None:
-        self.record("auth", metrics_version=METRICS_VERSION, outcome=outcome,
-                    peer=peer, account_id=account_id, duration_ms=duration_ms)
+    def record_session(
+        self, outcome: str, peer: str, account_id: str, duration_ms: int
+    ) -> None:
+        self.record(
+            "auth",
+            metrics_version=METRICS_VERSION,
+            outcome=outcome,
+            peer=peer,
+            account_id=account_id,
+            duration_ms=duration_ms,
+        )

@@ -17,9 +17,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from artexpit import content, crypto, nginx, server  # noqa: E402
 
 CFG = {
-    "host": "127.0.0.1", "port": 0, "drip_ms": 10, "request_delay_ms": 10,
-    "login_delay_ms": 10, "backup_chunk_ms": 10, "session_ttl": 900,
-    "session_max_requests": 5, "fake_users": 50,
+    "host": "127.0.0.1",
+    "port": 0,
+    "drip_ms": 10,
+    "request_delay_ms": 10,
+    "login_delay_ms": 10,
+    "backup_chunk_ms": 10,
+    "session_ttl": 900,
+    "session_max_requests": 5,
+    "fake_users": 50,
 }
 WORLD = {"fake_users": 50}
 
@@ -42,7 +48,9 @@ class TestDeterminism(unittest.TestCase):
         a = content.render_user_page("7", WORLD)
         b = content.render_user_page("7", WORLD)
         self.assertEqual(a, b)
-        self.assertEqual(content.render_dashboard(WORLD), content.render_dashboard(WORLD))
+        self.assertEqual(
+            content.render_dashboard(WORLD), content.render_dashboard(WORLD)
+        )
         self.assertEqual(content.render_landing(WORLD), content.render_landing(WORLD))
 
     def test_stable_mtime_and_etag(self):
@@ -56,19 +64,28 @@ class TestDeterminism(unittest.TestCase):
         page = content.render_user_directory(WORLD, 99)
         self.assertIn("Page 1 of 1", page)
         # search bait: known + unknown terms both render
-        self.assertIn("accounts matched", content.render_user_directory(WORLD, 1, "ops"))
-        self.assertIn("No accounts matched", content.render_user_directory(WORLD, 1, "zzzznomatch"))
+        self.assertIn(
+            "accounts matched", content.render_user_directory(WORLD, 1, "ops")
+        )
+        self.assertIn(
+            "No accounts matched",
+            content.render_user_directory(WORLD, 1, "zzzznomatch"),
+        )
 
 
 class TestNginxShapes(unittest.TestCase):
     def test_error_page_layout(self):
         page = nginx.error_page(404, "Not Found").decode()
-        self.assertTrue(page.startswith("<html>\r\n<head><title>404 Not Found</title></head>\r\n"))
+        self.assertTrue(
+            page.startswith("<html>\r\n<head><title>404 Not Found</title></head>\r\n")
+        )
         self.assertIn("<center><h1>404 Not Found</h1></center>", page)
         self.assertIn("nginx/1.24.0 (Ubuntu)", page)
 
     def test_autoindex_format(self):
-        body = nginx.autoindex("/backups/", [("a.txt", "17", "2026-12-13 02:20")]).decode()
+        body = nginx.autoindex(
+            "/backups/", [("a.txt", "17", "2026-12-13 02:20")]
+        ).decode()
         self.assertIn("<title>Index of /backups/</title>", body)
         self.assertIn('<a href="../">../</a>', body)
         self.assertIn('<a href="a.txt">a.txt</a>', body)
@@ -83,7 +100,9 @@ class TestRoutes(unittest.TestCase):
         server.TarpitHandler.recorder = None
 
     def _get(self, path, headers=None):
-        return server.handle(FakeHandler(path, headers=headers), CFG, server.TarpitHandler.sessions)
+        return server.handle(
+            FakeHandler(path, headers=headers), CFG, server.TarpitHandler.sessions
+        )
 
     def test_404_is_fast_and_instant(self):
         r = self._get("/definitely-not-a-page")
@@ -108,7 +127,10 @@ class TestRoutes(unittest.TestCase):
         self.assertEqual(dict(r.headers)["WWW-Authenticate"], 'Bearer realm="osprey"')
 
     def test_api_accepts_bearer_and_paginates(self):
-        h = {"Authorization": "Bearer " + server.TarpitHandler.sessions.create(server.Account(1, "dispatcher"))}
+        h = {
+            "Authorization": "Bearer "
+            + server.TarpitHandler.sessions.create(server.Account(1, "dispatcher"))
+        }
         r1 = self._get("/api/v1/users", headers=h)
         r2 = self._get("/api/v1/users?cursor=abc", headers=h)
         self.assertEqual(r1.code, 200)
@@ -117,7 +139,10 @@ class TestRoutes(unittest.TestCase):
 
     def test_redirect_lures(self):
         self.assertEqual(self._get("/console").code, 301)
-        self.assertEqual(dict(self._get("/console").headers)["Location"], "http://localhost/old-console/")
+        self.assertEqual(
+            dict(self._get("/console").headers)["Location"],
+            "http://localhost/old-console/",
+        )
         self.assertEqual(self._get("/old-console/").code, 302)
         self.assertEqual(self._get("/sso/").code, 302)
 
@@ -133,7 +158,9 @@ class TestRoutes(unittest.TestCase):
         self.assertEqual(r2.code, 304)
 
     def test_post_static_405(self):
-        r = server.handle(FakeHandler("/backups/", method="POST"), CFG, server.TarpitHandler.sessions)
+        r = server.handle(
+            FakeHandler("/backups/", method="POST"), CFG, server.TarpitHandler.sessions
+        )
         self.assertEqual(r.code, 405)
 
     def test_discovery_surface(self):
@@ -153,8 +180,11 @@ class TestAuth(unittest.TestCase):
     def setUp(self):
         import tempfile
         from unittest.mock import patch
+
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.enterContext(patch.dict(CFG, store=server.Store(root, "login", content.model_for(CFG))))
+        self.enterContext(
+            patch.dict(CFG, store=server.Store(root, "login", content.model_for(CFG)))
+        )
         self.enterContext(patch.dict(server._ATTEMPTS, clear=True))
         self.sessions = server.Sessions(900, 3)
         server.TarpitHandler.cfg = CFG
@@ -167,9 +197,16 @@ class TestAuth(unittest.TestCase):
         csrf = page.split("name='csrf' value='")[1].split("'")[0]
         cookie = f"os_csrf={csrf}"
         body = f"csrf={csrf}&username=ops&password=hunter2hunter2".encode()
-        r = server.handle(FakeHandler("/login", method="POST",
-                                      headers={"Cookie": cookie, "Content-Length": str(len(body))},
-                                      body=body), CFG, self.sessions)
+        r = server.handle(
+            FakeHandler(
+                "/login",
+                method="POST",
+                headers={"Cookie": cookie, "Content-Length": str(len(body))},
+                body=body,
+            ),
+            CFG,
+            self.sessions,
+        )
         return r
 
     def test_login_creates_session_and_rotates(self):
@@ -180,18 +217,29 @@ class TestAuth(unittest.TestCase):
         cookie = f"os_session={token}"
         cfg = dict(CFG, session_max_requests=3)
         for _ in range(3):
-            ok = server.handle(FakeHandler("/admin/", headers={"Cookie": cookie}), cfg, self.sessions)
+            ok = server.handle(
+                FakeHandler("/admin/", headers={"Cookie": cookie}), cfg, self.sessions
+            )
             self.assertEqual(ok.code, 200)
         # 4th request exceeds SESSION_MAX_REQUESTS -> rotated out to login
-        r = server.handle(FakeHandler("/admin/", headers={"Cookie": cookie}), cfg, self.sessions)
+        r = server.handle(
+            FakeHandler("/admin/", headers={"Cookie": cookie}), cfg, self.sessions
+        )
         self.assertEqual(r.code, 302)
         self.assertIn("/login", dict(r.headers)["Location"])
 
     def test_short_password_rejected(self):
         body = b"username=ops&password=x&csrf=test"
-        r = server.handle(FakeHandler("/login", method="POST",
-                                      headers={"Content-Length": str(len(body)), "Cookie": "os_csrf=test"},
-                                      body=body), CFG, self.sessions)
+        r = server.handle(
+            FakeHandler(
+                "/login",
+                method="POST",
+                headers={"Content-Length": str(len(body)), "Cookie": "os_csrf=test"},
+                body=body,
+            ),
+            CFG,
+            self.sessions,
+        )
         self.assertEqual(r.code, 200)
         self.assertIn(b"Invalid username or password", resp_body(r))
 
@@ -212,7 +260,7 @@ class TestBackups(unittest.TestCase):
             for length in (1, 100, 1024):
                 end = min(start + length - 1, self.size - 1)
                 got = b"".join(content.backup_slice(self.name, self.size, start, end))
-                self.assertEqual(got, full[start:end + 1])
+                self.assertEqual(got, full[start : end + 1])
 
     def test_lcg_jump(self):
         seed = 12345
@@ -237,12 +285,14 @@ class TestHallOfMirrors(unittest.TestCase):
             h["Cookie"] = self.cookie
         if body:
             h["Content-Length"] = str(len(body))
-        return server.handle(FakeHandler(path, method=method, headers=h, body=body),
-                             CFG, self.sessions)
+        return server.handle(
+            FakeHandler(path, method=method, headers=h, body=body), CFG, self.sessions
+        )
 
     def test_login_debug_bait_hints_without_bypass(self):
-        r = server.handle(FakeHandler("/login?debug=1&redirect=/admin/"),
-                          CFG, self.sessions)
+        r = server.handle(
+            FakeHandler("/login?debug=1&redirect=/admin/"), CFG, self.sessions
+        )
         body = resp_body(r).decode()
         self.assertEqual(r.code, 200)
         self.assertIn("DEBUG (APP_DEBUG=1)", body)
@@ -250,13 +300,15 @@ class TestHallOfMirrors(unittest.TestCase):
         self.assertIn("/admin/settings/migration-notes", body)
 
     def test_method_matrix_json(self):
-        r = server.handle(FakeHandler("/api/v1/users", method="DELETE"),
-                          CFG, self.sessions)
+        r = server.handle(
+            FakeHandler("/api/v1/users", method="DELETE"), CFG, self.sessions
+        )
         self.assertEqual(r.code, 401)
         self.assertEqual(r.ctype, "application/json")
         h = {"Authorization": "Bearer " + self.token}
-        r = server.handle(FakeHandler("/api/v1/users", method="PUT", headers=h),
-                          CFG, self.sessions)
+        r = server.handle(
+            FakeHandler("/api/v1/users", method="PUT", headers=h), CFG, self.sessions
+        )
         self.assertEqual(r.code, 405)
         self.assertEqual(r.ctype, "application/json")
 
@@ -266,13 +318,21 @@ class TestHallOfMirrors(unittest.TestCase):
 
     def test_issued_api_key_revoked(self):
         import re
-        r = self._req("/admin/settings/api-keys", method="POST",
-                      body=("label=test&csrf=" + self.sessions.tokens[self.token]["csrf"]).encode())
+
+        r = self._req(
+            "/admin/settings/api-keys",
+            method="POST",
+            body=(
+                "label=test&csrf=" + self.sessions.tokens[self.token]["csrf"]
+            ).encode(),
+        )
         body = resp_body(r).decode()
         key = re.search(r"ospk_[0-9a-f]{24}", body).group(0)
-        ok = server.handle(FakeHandler("/api/v1/users",
-                                       headers={"Authorization": f"Bearer {key}"}),
-                           CFG, self.sessions)
+        ok = server.handle(
+            FakeHandler("/api/v1/users", headers={"Authorization": f"Bearer {key}"}),
+            CFG,
+            self.sessions,
+        )
         self.assertEqual(ok.code, 401)
         data = json.loads(resp_body(ok))
         self.assertEqual(data["error"], "invalid_token")
@@ -319,7 +379,9 @@ class TestCrypto(unittest.TestCase):
     def test_seal_unseal_roundtrip_and_tamper(self):
         rec = {"event": "http-request", "path": "/admin/users/7", "status": 200}
         sealed = crypto.seal(rec, (self.op_n, self.op_e), (self.sv_n, self.sv_d))
-        self.assertEqual(crypto.unseal(sealed, self.op_n, self.op_d, (self.sv_n, self.sv_e)), rec)
+        self.assertEqual(
+            crypto.unseal(sealed, self.op_n, self.op_d, (self.sv_n, self.sv_e)), rec
+        )
         # tamper with ciphertext -> signature must fail
         ct = bytearray(crypto.unb64u(sealed["enc"]["ct"]))
         ct[0] ^= 0xFF
@@ -331,7 +393,9 @@ class TestCrypto(unittest.TestCase):
 class TestRecorderChain(unittest.TestCase):
     def test_records_are_hash_chained_and_resume(self):
         import tempfile
+
         from artexpit import stats
+
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)
             op_n, op_e, op_d = crypto.generate_rsa_key(1024)

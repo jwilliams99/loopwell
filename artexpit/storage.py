@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import re
 import json
+import re
 import secrets
 import sqlite3
 from contextlib import contextmanager

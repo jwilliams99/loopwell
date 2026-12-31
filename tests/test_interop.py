@@ -1,4 +1,5 @@
 """Published AES example and independent OpenSSL checks with disposable keys."""
+
 import subprocess
 import tempfile
 import unittest
@@ -32,7 +33,9 @@ class Interop(unittest.TestCase):
         secret = directory / "private"
         public = directory / "public"
         signature = directory / "signature"
-        secret.write_text(crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d)))
+        secret.write_text(
+            crypto.private_key_pem(n, e, d, *crypto._factor_pair(n, e, d))
+        )
         public.write_text(crypto.public_key_pem(n, e))
         message = b"synthetic record"
         signature.write_bytes(crypto.rsassa_pss_sign(n, d, message))
@@ -50,8 +53,14 @@ class Interop(unittest.TestCase):
         oaep = ["-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256"]
         wrapped = run("pkeyutl", "-encrypt", "-pubin", "-inkey", public, *oaep)
         self.assertEqual(crypto.rsa_oaep_decrypt(n, d, wrapped), message)
-        opened = run("pkeyutl", "-decrypt", "-inkey", secret, *oaep,
-                     data=crypto.rsa_oaep_encrypt(n, e, message))
+        opened = run(
+            "pkeyutl",
+            "-decrypt",
+            "-inkey",
+            secret,
+            *oaep,
+            data=crypto.rsa_oaep_encrypt(n, e, message)
+        )
         self.assertEqual(opened, message)
 
     def test_write_version_two(self):
@@ -64,11 +73,18 @@ class Interop(unittest.TestCase):
 
     def test_read_legacy_components(self):
         # Synthetic public verification fixture from the pre-upgrade writer.
-        public_n = int("a7b99a05a31a53cb115a1fd189d41a6046853f9cdabd70701a9e253a976639ac0027b0b92f9b669fc85ba1ea0103f119659bcebcc8f7b1fc154074439b0b5c97263f56457fbd8afbd7e6517f3639190f5dbaccca57dd2641f1d80d074d03bcac61291aaca1c126edcffbc796700a95260f795ceb84b746d40dfccd5bdca45659", 16)
-        signature = bytes.fromhex("8ac2f2630536493bea9aa490977d24d1154c66a6238afa6091393ea91d2d976d59e3b0891cf7f9ca91f0de743727d912525e8bd157497504f660cd50eaa85709ad692b9c0f24e5ff1e475cdc78c4b87e5a050d782443be9d72fbf588e85ed669d60dc68a2bc4c33691134d2f0458a558382c4a7d419f8f1488c727734c364701")
-        self.assertTrue(crypto.rsassa_pss_verify(
-            public_n, 65537, b"example", signature, legacy=True
-        ))
+        public_n = int(
+            "a7b99a05a31a53cb115a1fd189d41a6046853f9cdabd70701a9e253a976639ac0027b0b92f9b669fc85ba1ea0103f119659bcebcc8f7b1fc154074439b0b5c97263f56457fbd8afbd7e6517f3639190f5dbaccca57dd2641f1d80d074d03bcac61291aaca1c126edcffbc796700a95260f795ceb84b746d40dfccd5bdca45659",
+            16,
+        )
+        signature = bytes.fromhex(
+            "8ac2f2630536493bea9aa490977d24d1154c66a6238afa6091393ea91d2d976d59e3b0891cf7f9ca91f0de743727d912525e8bd157497504f660cd50eaa85709ad692b9c0f24e5ff1e475cdc78c4b87e5a050d782443be9d72fbf588e85ed669d60dc68a2bc4c33691134d2f0458a558382c4a7d419f8f1488c727734c364701"
+        )
+        self.assertTrue(
+            crypto.rsassa_pss_verify(
+                public_n, 65537, b"example", signature, legacy=True
+            )
+        )
         ciphertext = bytes.fromhex("7af15a2164abc4c6b354da6015e7fb4c18ce06d2718ebb")
         self.assertEqual(
             crypto.aes_gcm_decrypt(

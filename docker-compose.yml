@@ -30,7 +30,9 @@ services:
       STATE_CAPACITY: ${STATE_CAPACITY:-1024}
       RECORD_SEGMENT_BYTES: ${RECORD_SEGMENT_BYTES:-16777216}
       RECORD_SEGMENTS: ${RECORD_SEGMENTS:-8}
+      SIMULATION_ID: ${SIMULATION_ID:-default}
       WORLD_SEED: ${WORLD_SEED:-osprey}
+      DATABASE_MAX_PAGES: ${DATABASE_MAX_PAGES:-4096}
       FAKE_USERS: ${FAKE_USERS:-500}
     volumes:
       - ${OPERATOR_PUBKEY:-./keys/operator-pub.pem}:/keys/operator-pub.pem:ro

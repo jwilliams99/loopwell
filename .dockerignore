@@ -8,6 +8,7 @@ keys/
 *.pem
 records.jsonl*
 records.stopped
+*.sqlite*
 .env
 .openchamber/
 tests/

@@ -176,3 +176,21 @@ shipment and invoice, then open the matching record under `/api/v1/orders/`.
 The API lists support `limit` (up to 100) and `cursor`. The last page has
 a null `next_cursor`. The OpenAPI document lists the supported collections.
 The tar manifest includes the world identity, counts and one sample shipment.
+
+### Simulation storage
+
+A server runs one simulation selected by `SIMULATION_ID` (1–48 lowercase
+ASCII letters, digits, underscores or hyphens, beginning with a letter or
+digit). It opens `world-<id>.sqlite3` under `ARTEXPIT_STATE`. Each database
+has a page limit of `DATABASE_MAX_PAGES`, default 4,096. Reserve additional
+space for the rollback journal. Keep the state directory private. Never
+select a simulation from an HTTP parameter. Use separate state directories
+for concurrently running server processes.
+
+Startup applies ordered migrations and checks the generator version, seed,
+company, internal domain and size. Use a new ID to change these settings.
+The service refuses incompatible data. Back up the stopped simulation
+before an upgrade. To roll back, stop the service and restore that database
+and its matching code. The migration runner also has explicit down steps
+for test fixtures. These remove data belonging to the dropped tables.
+Keys and sealed logs are independent of the simulation database.

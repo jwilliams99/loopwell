@@ -294,3 +294,8 @@ Run `python3 -B tools/benchmark.py --scenario shared` for paired browsers
 or use `--scenario interrupt` for a client that stops after three requests.
 The default scenario completes the ordinary profile task. The bounded
 client can only reach its own temporary server.
+
+The [directory comparison](docs/evaluation/directory.md) lets visitors
+stop once they find the requested role. Run
+`python3 -B tools/benchmark.py --scenario lookup --employee 115` to try
+search, or choose `--scenario browse` to follow page links.

@@ -17,9 +17,9 @@ participated.
 The scripted visitor made exactly five requests to sign in, visit the
 dashboard, read employee 1's role and sign out. A fixed path cannot test
 whether a visitor chooses to explore additional links. Slowing each reply
-cannot increase this client's request count. A future evaluation should use
-a bounded client that can choose when it has enough information. Until then,
-autonomous duration and request ratios are unavailable.
+cannot increase this client's request count. The [directory follow-up](directory.md)
+lets a bounded client decide when it has enough information. Autonomous
+duration and request ratios remain unavailable.
 
 ## Observations
 

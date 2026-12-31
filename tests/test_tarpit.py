@@ -228,7 +228,6 @@ class TestHallOfMirrors(unittest.TestCase):
         server.TarpitHandler.cfg = CFG
         server.TarpitHandler.sessions = self.sessions
         server.TarpitHandler.recorder = None
-        server._EXPORT_JOBS.clear()
         self.token = self.sessions.create(server.Account(1, "dispatcher"))
         self.cookie = f"os_session={self.token}"
 
@@ -261,22 +260,9 @@ class TestHallOfMirrors(unittest.TestCase):
         self.assertEqual(r.code, 405)
         self.assertEqual(r.ctype, "application/json")
 
-    def test_export_job_queued_forever(self):
-        h = {"Authorization": "Bearer " + self.token}
-        r = server.handle(FakeHandler("/api/v1/export", method="POST", headers=h,
-                                      body=b"{}"), CFG, self.sessions)
-        self.assertEqual(r.code, 202)
-        job = json.loads(resp_body(r))
-        self.assertEqual(job["state"], "queued")
-        jid = job["id"]
-        r = server.handle(FakeHandler(f"/api/v1/export/{jid}", headers=h),
-                          CFG, self.sessions)
-        data = json.loads(resp_body(r))
-        self.assertEqual(data["state"], "queued")
-        self.assertIn("/admin/settings/migration-notes", " ".join(data["log_tail"]))
-        r = server.handle(FakeHandler("/api/v1/export/exp-unknown123", headers=h),
-                          CFG, self.sessions)
-        self.assertEqual(json.loads(resp_body(r))["state"], "queued")
+    def test_unknown_export_is_not_a_job(self):
+        response = self._req("/api/v1/export/exp-unknown123")
+        self.assertEqual(response.code, 404)
 
     def test_issued_api_key_revoked(self):
         import re

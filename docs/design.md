@@ -77,7 +77,7 @@ pointing at the next place that also won't have them.
 
 9. **Fake-vuln hall of mirrors.** Bait that costs many requests and never
    succeeds: `/login?debug=1` debug-trace comment (no bypass), `/api/v1/export`
-   jobs queued forever with drifting ETA/log tail, issued-then-revoked API
+   jobs now freeze an account-scoped revision, issued-then-revoked API
    keys (`invalid_token`, OS-211), `/admin/audit?filter='` debug 500 trace
    pointing at `/var/log/osprey/export.log`, framework decoys
    (`/actuator/health` DEGRADED, `/actuator/env` 403 JSON, `/debug/pprof/`
@@ -240,3 +240,13 @@ apply the same override. The latest 50 visible events include shared
 shipment changes and the signed-in employee's own preferences. The
 generated audit dataset remains separately available under
 `/api/v1/audit-events`.
+
+### Export lifetime
+
+Migration 4 records an immutable shipment delta and revision in one
+transaction. Exports complete at creation. Data is reconstructed from
+the pinned generator and delta. An export belongs to its creator, and
+the snapshot limit rejects creation instead of discarding old results.
+The public nightly tar uses revision zero. The offline reset deletes only
+fictional rows from one selected database in a transaction. Stop the
+service first so old in-memory sessions cannot survive a reset.

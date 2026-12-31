@@ -59,7 +59,7 @@ class Accounts(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.dict(server._ATTEMPTS, clear=True))
         self.enterContext(patch("artexpit.server.time.sleep"))
-        self.cfg = dict(CFG, login_limit=3)
+        self.cfg = dict(CFG, login_limit=3, capacity=16)
         self.cfg["store"] = Store(self.root, "local", content.model_for(CFG))
         self.sessions = server.Sessions(900, 50)
         self.a, self.b = [Browser(self.cfg, self.sessions) for _ in range(2)]

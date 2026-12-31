@@ -1,31 +1,125 @@
 Created: 2026-12-16 09:17 Australia/Sydney\
 Completed: Not completed\
-Approved by: jwilliams99 (standalone phases 1–5, independent reviews and PRs)\
-Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2), 2026-12-31 11:38 Australia/Sydney (standing approval)\
+Approved by: jwilliams99 (standalone phases 1–5, independent reviews, PRs and roadmap direction)\
+Approved date: 2026-12-31 11:22 Australia/Sydney (FND-1), 2026-12-31 11:29 Australia/Sydney (FND-2), 2026-12-31 11:38 Australia/Sydney (standing approval), 2026-12-31 14:10 Australia/Sydney (roadmap direction recorded)\
 Mirrors: None
 
-# ArtexPit — master roadmap
+# Loopwell roadmap
 
-**Standalone delivery is complete.** Osprey Logistics supports generated
-accounts, linked records, persisted shipment updates and immutable exports.
-The [evaluation](evaluation/results.md) reports the measured shortfall.
-The [standalone follow-up](ai-planning/stateful_osprey.md#standalone-follow-up)
-reduced runtime privileges and measured [directory navigation](evaluation/directory.md).
-Both visitor policies made 1.25× as many requests at the median.
-This bounded task cannot establish the 10× goal.
-The [dispatch evaluation](evaluation/dispatch.md) measured 18.34× elapsed
-time and 7.80× requests for the longer review against a compact manifest.
-Disabling delays on linked pages left scripted request counts unchanged.
+Loopwell is a self-hosted defensive deception platform for homelabs and
+small businesses. Operators should be able to run a credible fictional
+organisation and learn from activity without connecting it to real accounts.
 
-The [independent AI visitor pilot](evaluation/visitor.md) measured
-1.72× elapsed time and 6.80× requests. The visitors verified different
-numbers of destinations on two of three queues. Keep further templates
-and upstream work on hold.
+**Next up · [v0.1 implementation plan](ai-planning/loopwell_community_preview.md).**
+The [standalone Osprey simulator](ai-planning/stateful_osprey.md) works
+locally. Its accounts, SQLite state, linked records, exports and sealed
+telemetry are the starting point. The image remains local pending review.
+The existing [CI and image commitments](../README.md#developer-checks)
+are due by 14 January 2027. Release timing depends on the checks below.
 
-This roadmap sets direction. The [implementation plan](ai-planning/stateful_osprey.md)
-owns the merge units, validation and approval record. Section 5 maps the
-original A–I roadmap to the proposed work. The creation date above comes
-from this file's local creation time. Revised 2026-12-31 Australia/Sydney.
+## Release milestones
+
+Each milestone ends when its outcome is verified. Only v0.1 has a detailed
+delivery plan. Refine the next milestone using the previous release's results.
+
+| Release | Status | What an operator can do |
+|---|---|---|
+| [v0.1](ai-planning/loopwell_community_preview.md) | 🔵 Not Started | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
+| v0.2 | 🔵 Not Started | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
+| v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
+| v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
+| v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
+| v0.6 | 🔵 Not Started | Investigate activity through a trusted analysis service, review alerts and export privacy-conscious reports and research datasets. |
+| v0.7 | 🔵 Not Started | Optionally use a model during generation and install validated community extensions. Keep offline generation fully functional. |
+| v1.0 | 🔵 Not Started | Run a stable community release with tested upgrades, recovery, documented limits and independent readiness evidence. |
+
+Generation work follows **both v0.1 and v0.2**. Continue evaluation
+throughout. Live upstream routing, changes to real sessions and any
+separate edge study remain on hold. The old template tasks are inputs to
+v0.3 and v0.4.
+
+## How we judge progress
+
+- **Realism.** Use blinded comparisons, representative workflows and
+  independent human review. Record recognition, task completion and where
+  the simulation became inconsistent. Separate scanner, AI and human results.
+- **Defensive intelligence.** Replay labelled synthetic events. Check whether
+  an operator can reconstruct what happened, identify relevant activity and
+  distinguish it from ordinary use. Report missed events and false alerts.
+- **Operating cost and safety.** Check isolation, privacy, resource use,
+  recovery and reproducibility on every release. Track the two-core, 2 GB
+  target on AMD64 and ARM64. Aim for under 256 MB idle and 1 GB in normal
+  use for one organisation. Measure optional model generation separately.
+- **Secondary research target.** Track 10× elapsed time and 10× requests
+  separately against a matched control. Neither ratio gates a release.
+  Use fresh queues, equal work quotas and isolated runs. Report every stop.
+
+The [six AI visits](evaluation/visitor.md) measured 1.72× wall time and
+6.80× requests. Two pairs completed unequal amounts of work on the dispatch
+task. The pilot did not measure recognition or the usefulness of the intelligence.
+[Scripted comparisons](../README.md#evaluation-results) remain regression checks.
+
+## Product decisions
+
+- **Community and commercial scope.** Keep the engine, generator, local
+  intelligence, API, CLI and single-instance console in the community
+  edition. Apache 2.0 is the preferred licence pending review. Consider
+  paid fleet management, enterprise integrations, hosting and support
+  after v1.0. No mandatory account, reporting or outbound integrations.
+- **Deployment.** Keep a lightweight standalone option alongside Compose.
+  Target one isolated container per organisation by default. Separate the
+  management plane, simulation and trusted analysis. Use SQLite first.
+  Revisit PostgreSQL when measured demand warrants it.
+- **Operator experience.** Plan a Python API serving a packaged React,
+  TypeScript and Vite console. Support a wizard, CLI and versioned configuration.
+  Administrators, analysts and read-only users get distinct access.
+  Include recovery and administrative audit history.
+- **Generation.** Random generation, guided choices, configuration files
+  and optional natural language all produce the same validated definition.
+  Assemble trusted components. Keep generated code out of execution.
+  Share a baseline and isolate visitor changes by default.
+- **Data.** Keep credentials out of telemetry and the operator private key
+  off the simulator. Show only aggregates live. Target configurable 30-day
+  retention plus a storage cap and verified deletion. Today, closed segments
+  require [manual archival and recovery](../README.md#limits-and-recovery).
+
+## Pre-implementation gates
+
+The [v0.1 gates](ai-planning/loopwell_community_preview.md#pre-implementation-gates)
+cover reuse, trust boundaries and validation. Preserve existing contracts.
+Use one branch and independently reviewed PR per unit. Verify checks on
+the exact revision before merging. Keep repository settings unchanged.
+Later milestones need their own scoped plan and gates before work starts.
+
+## Deviations
+
+2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.
+
+### 2026-12-31 14:10 Australia/Sydney · Release roadmap
+
+- Recorded by Codex in [PR #27](https://github.com/jwilliams99/loopwell/pull/27).
+- Deviation. Replace the standalone phase order with eight releases.
+  Resume generation after v0.1 and v0.2. Realism and useful intelligence
+  are primary. The 10× benchmark becomes a secondary research measure.
+- Reason. The owner agreed to an incremental self-hosted product for
+  homelabs and small businesses. The pilot did not assess realism or
+  intelligence quality.
+- Impact. Loopwell planning and future acceptance criteria only. Preserve
+  the runtime contracts, hold upstream integration and review dependencies
+  before introducing any runtime packages.
+- Remedy. Use the new roadmap and the proposed v0.1 units. Preserve
+  standalone delivery history. No other repository is affected.
+- Requires re-approval. Yes. Re-approved by jwilliams99 for roadmap
+  direction and planning scope, recorded 2026-12-31 14:10 Australia/Sydney.
+  Implementation units and distribution remain separate decisions.
+
+<details>
+<summary>Historical reference · standalone engineering notes and original A–I checklist</summary>
+
+These sections describe the earlier ArtexPit roadmap and its constraints.
+The release milestones above supersede the former priority order, gates
+and proposals. For implemented behaviour, see the [Osprey delivery record](ai-planning/stateful_osprey.md).
+For the previous roadmap in full, see [the pre-roadmap revision](https://github.com/jwilliams99/loopwell/blob/004f344e953d0c1148f9f0d88f09abd35fb88340/docs/PLAN.md).
 
 ## 1. Mission and success criteria
 
@@ -432,13 +526,4 @@ The following defaults come from `server._config()`. See also [the environment e
 - Match ArtexPot's realism style (nginx verbatim pages, internal DNS,
   Ansible-style comments and a degraded service).
 
-## Pre-implementation gates
-
-The [prior-art check, threat model and delivery rules](ai-planning/stateful_osprey.md#pre-implementation-gates)
-apply to every proposed phase. Keep this roadmap and the linked plan in
-sync when a phase lands. The approved rendering contract keeps static bytes stable and scopes mutable
-views to a simulation, revision, authorised account and request.
-
-## Deviations
-
-2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.
+</details>

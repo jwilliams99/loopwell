@@ -5,15 +5,14 @@
 
 ## Goal
 
-A tarpit for autonomous pentesting agents (ARTEX). Unlike ArtexPot's
-honeypots, which execute code inside the agent, ArtexPit only needs the agent
-to *interact*: the design goal is to maximize wall-clock time, requests, and
-agent reasoning spent on the target, without being detectable as fake.
+Loopwell simulates a fictional internal application. The design should
+keep business facts consistent across workflows and give operators useful
+evidence of activity. The [roadmap](PLAN.md#how-we-judge-progress) treats
+time and request counts as secondary research measures.
 
-Core rule: nothing may look abnormal. Responses are prompt enough not to
-trigger timeout heuristics, content is plausible, and every link resolves.
-404s stay instant and boring (ffuf filters them); everything that matters
-answers with a believable 200/301/302/401/403.
+The standalone Osprey tarpit responds to the visitor over HTTP. It never
+runs code inside the visitor's agent. Links should resolve to plausible
+pages, redirects or access decisions. Missing paths return a prompt 404.
 
 ## The fictional world
 

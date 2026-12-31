@@ -13,11 +13,14 @@ Use synthetic credentials on a loopback or isolated test network.
 or read the [independent AI visitor pilot](docs/evaluation/visitor.md).
 Six AI visitors completed a dispatch task in a read-only text interface.
 At the median, the linked site took 1.72× as long and received 6.80× as
-many requests as a compact manifest. Both measures fell short of 10×.
-The pilot did not test an autonomous security agent.
+many requests as a compact manifest. The pilot did not test an autonomous
+security agent. The [roadmap](docs/PLAN.md) prioritises realism and useful
+defensive intelligence. The 10× slowdown remains a research target.
 
-See the [master roadmap](docs/PLAN.md), [design notes](docs/design.md)
-and [contributor guidance](AGENTS.md).
+**Next up** is the [v0.1 community preview](docs/ai-planning/loopwell_community_preview.md).
+It covers security, technical debt and packaging. The image remains local
+pending review. See the [design notes](docs/design.md) and
+[contributor guidance](AGENTS.md).
 
 ## Design
 
@@ -99,7 +102,7 @@ handler and verify the sealed records without starting a public listener.
 
 CI also scans Git history with Gitleaks and checks Python duplication with
 jscpd (50 tokens minimum, 5% maximum duplication). See the
-[implementation plan](docs/ai-planning/stateful_osprey.md) for current work.
+[v0.1 plan](docs/ai-planning/loopwell_community_preview.md) for the proposed release checks.
 
 ## Background
 

@@ -6,7 +6,13 @@ Mirrors: None
 
 # Stateful Osprey Logistics
 
-**Direction.** Build Osprey as the reference application for the
+**Current status.** Standalone delivery and its evaluation follow-ups are
+complete. The [release roadmap](../PLAN.md) now governs sequencing.
+Start with the [v0.1 plan](loopwell_community_preview.md). Earlier evaluation decisions
+below describe what was known at the time. Generation follows the security
+and management foundations. The optional edge study remains on hold.
+
+**Original direction.** Build Osprey as the reference application for the
 standalone tarpit. Validate its behaviour and operating cost before extracting
 a site generator. The [master roadmap](../PLAN.md) records the mission,
 current gaps and original A–I checklist.
@@ -256,9 +262,10 @@ control for the number of destinations verified.
 
 **Phase 6 · 🔵 Not Started**
 
-Proceed only after Osprey passes the consistency and isolation tests and
-the evaluation supports expansion. Choose one second application from
-e-commerce, SaaS, help desk, intranet or project management.
+These unstarted units are candidates for v0.3 and v0.4 after v0.1 and
+v0.2 are complete. Revisit their scope when planning those milestones.
+Keep consistency and isolation checks. Continue measuring slowdown
+independently of the release decision. No second application is selected.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
@@ -284,3 +291,21 @@ task and report it separately. Review the image findings before considering
 distribution. No expansion of the simulated network boundary.
 
 2026-12-31 · Codex · Insert FND-CI before FND-3 under the standing approval from jwilliams99. Review identified missing automated checks. Add them in a separate PR, with the advisory period and owner recorded in the README. No runtime changes.
+
+### 2026-12-31 14:10 Australia/Sydney · Release roadmap
+
+- Recorded by Codex in [PR #27](https://github.com/jwilliams99/loopwell/pull/27).
+- Deviation. Replace the standalone phase order with eight releases.
+  Resume generation after v0.1 and v0.2. Realism and useful intelligence
+  are primary. The 10× benchmark becomes a secondary research measure.
+- Reason. The owner agreed to an incremental self-hosted product for
+  homelabs and small businesses. The pilot did not assess realism or
+  intelligence quality.
+- Impact. Loopwell planning and future acceptance criteria only. Preserve
+  the runtime contracts, hold upstream integration and review dependencies
+  before introducing any runtime packages.
+- Remedy. Use the new roadmap and the proposed v0.1 units. Preserve
+  standalone delivery history. No other repository is affected.
+- Requires re-approval. Yes. Re-approved by jwilliams99 for roadmap
+  direction and planning scope, recorded 2026-12-31 14:10 Australia/Sydney.
+  Implementation units and distribution remain separate decisions.

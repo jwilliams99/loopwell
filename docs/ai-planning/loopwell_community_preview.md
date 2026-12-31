@@ -1,0 +1,109 @@
+Created: 2026-12-31 14:10 Australia/Sydney\
+Completed: Not completed\
+Approved by: Pending (jwilliams99 approved the milestone scope)\
+Approved date: Pending for these implementation units\
+Mirrors: None
+
+# Loopwell v0.1 — standalone community preview
+
+**Outcome.** A homelab or small-business operator can verify, install,
+upgrade and recover Osprey on an isolated host. Keep the existing Python
+CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
+management API, additional applications and AI generation for later releases.
+
+**Start with REL-1.** The first deadline is **14 January 2027**.
+jwilliams99 owns the [advisory period and image review](../../README.md#developer-checks).
+Complete phase 1 by then. If either obligation slips, keep distribution
+on hold and record the blocker and owner. Do not silently extend the deadline.
+
+This plan proposes the delivery units. Publishing the plan does not start
+implementation, adopt a licence or authorise publication of an image.
+
+## Pre-implementation gates
+
+### Prior-art and reuse check
+
+Checked the HTTP, HTML, API, export, persistence, telemetry, CLI, packaging,
+CI and test surfaces. There is no separate frontend, worker or management
+service to migrate. Recheck these findings against the tip of main before
+starting each phase.
+
+| Existing boundary | Reuse and constraints |
+|---|---|
+| [Server](../../artexpit/server.py), [world](../../artexpit/world.py), [storage](../../artexpit/storage.py) | Preserve Python 3.12+, `artexpit`, existing environment names, routes, permissions, seeded data, simulation IDs and SQLite state. Keep business rules shared between HTML, APIs and exports. |
+| [Recorder](../../artexpit/stats.py), [crypto](../../artexpit/crypto.py), [offline reader](../../tools/verify.py) | Keep the existing record and key interfaces. Test the transition to a maintained library behind that boundary. Preserve v1 and v2 reading, v2 writing, sequence continuity and signing identity. |
+| [Makefile](../../Makefile), [checks](../../.github/workflows/checks.yml), [quality jobs](../../.github/workflows/quality.yml) | Extend current checks. The Python baseline, coverage comparison and static scan can currently fail without failing the job. The image finding gate already blocks. |
+| [Dockerfile](../../Dockerfile), [Compose](../../docker-compose.yml), [restart test](../../.github/container_check.py) | Reuse the pinned runtime, unprivileged UID 65532, read-only root and dedicated volume. Add a release workflow because CI currently discards the image and only prints its inventory. |
+
+### Threat model
+
+The new exposures are dependency downloads and release signing. Apply
+the input validation, least privilege, secrets management, security test
+and supply-chain controls in `~/.agents/warp-rules/SECURITY_BY_DEFAULT.md`.
+
+| Asset and boundary | Required control and evidence |
+|---|---|
+| Untrusted input → simulator and SQLite | Keep loopback binding, request limits and simulated permissions. Exercise invalid input, cross-account denial, overload and shutdown with synthetic data. |
+| Visitor metadata → recorder → offline operator | Discard submitted passwords. Keep request data sealed and the operator private key offline. Verify failure handling, rotation and recovery without logging plaintext. Do not delete existing segments automatically. |
+| Existing state → upgraded container | Back up first. Rehearse on a copy, preserve key permissions and identity, and recover the original state before switching traffic. |
+| Dependencies and source → CI → operator | Pin and audit dependencies, verify downloads, keep PR jobs read-only and isolate signing from untrusted builds. Verify the exact artefact and retained software bill of materials (SBOM) before distribution. |
+
+Use disposable keys, temporary state and scratch loopback ports. No live
+upstream, real identities, external telemetry or changes to repository
+settings. A schema or record-format change would require a revised plan.
+
+## Phase 1 — resolve release blockers
+
+**🔵 Not Started** · Work through the rows in order. Capture the initial
+findings before applying fixes. Record an owner and expiry for any
+authorised exception in the README.
+
+| Unit | Status | Scope and acceptance | Required validation |
+|---|---|---|---|
+| REL-1 | 📝 Pending Approval | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
+| REL-2 | 📝 Pending Approval | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
+| REL-3 | 📝 Pending Approval | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
+| REL-4 | 📝 Pending Approval | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
+
+## Phase 2 — protect existing installations
+
+**🔵 Not Started** · Begin after phase 1. Keep the runtime standard-library
+only until the dependency controls land.
+
+| Unit | Status | Scope and acceptance | Required validation |
+|---|---|---|---|
+| REL-5 | 📝 Pending Approval | Establish reviewed, pinned runtime and developer dependencies, reproducible installs, audit and update checks. Document the maintained cryptography library choice and align contributor guidance. | Rebuild from locked inputs on both architectures. Reject unpinned changes and verify offline operation after installation. |
+| REL-6 | 📝 Pending Approval | Move sealing and verification to the reviewed library behind the existing interface. Keep existing keys and historical records usable. | Extend [interoperability](../../tests/test_interop.py) and [telemetry](../../tests/test_telemetry.py) tests. Confirm existing v2 readers can read new records and the new reader can read v1 and v2. Check v1-only readers reject v2. Reject corrupt fixtures and resume a rotated chain after restart. |
+| REL-7 | 📝 Pending Approval | Rehearse fresh install, upgrade, recording failure and rollback. Publish a recovery checklist covering manual archival, storage limits and older root-owned volumes. | Test empty and populated SQLite state, role isolation, retained exports, signing identity, disk exhaustion and restored record continuity. Check that synthetic login secrets are absent from decrypted telemetry, SQLite, logs and exports. |
+
+## Phase 3 — prepare a verifiable release
+
+**🔵 Not Started** · Begin after phase 2. Keep candidates private to the
+build and review process until the release decision.
+
+| Unit | Status | Scope and acceptance | Required validation |
+|---|---|---|---|
+| REL-8 | 📝 Pending Approval | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
+| REL-9 | 📝 Pending Approval | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
+
+## Release decision and rollback
+
+- Require all nine PRs merged with independent reviews and passing checks on
+  their final revisions. Use a branch from current main per unit, include the
+  unit ID in its branch and PR, then link the PR in its row. Add failing
+  tests before behaviour changes. Run `python3 -B -m unittest discover -s tests -v`,
+  `make -k check` and each row's checks. Keep documentation, examples and CI aligned.
+- Attach the licence and image decisions, verification evidence, resource
+  measurements and recovery results to the candidate. Document any miss
+  against the [hardware targets](../PLAN.md#how-we-judge-progress). Withhold
+  unsupported claims. The 10× research target does not gate this preview.
+- If verification or recovery fails, stop distribution. Stop writes,
+  preserve the entire failed state, and restore the prior image and its
+  matching backup. Reconcile any later records offline before resuming.
+  Never overwrite the only copy or resume a v2 chain with a v1 writer.
+- Publish only after the owner accepts the candidate. Record the release
+  reference and completion time, then archive this plan and scope v0.2.
+
+## Deviations
+
+Not applicable; plan not yet approved

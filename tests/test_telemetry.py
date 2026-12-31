@@ -90,7 +90,8 @@ class TestTelemetry(unittest.TestCase):
         ).encode() + body
         connection = Connection(request, disconnect)
         server.TarpitHandler(connection, (PEER, 1234), None)
-        return connection.output.partition(b"\r\n\r\n")[2]
+        self.response_headers, _, data = connection.output.partition(b"\r\n\r\n")
+        return data
 
     def test_recovery_refuses_broken_tail(self):
         self.records.write_text('{"seq":1')
@@ -180,21 +181,41 @@ class TestTelemetry(unittest.TestCase):
         events, _ = self.report()
         self.assertEqual([(e["bytes"], e["completed"]) for e in events], [(0, False)])
 
+    def test_unavailable_store_is_one_failed_login(self):
+        import sqlite3
+        with patch.object(server, "_provision", side_effect=sqlite3.OperationalError("busy")):
+            server.TarpitHandler.cfg["store"] = object()
+            self.request("/login", "POST", headers="Cookie: os_csrf=example",
+                         body=b"csrf=example&username=ops&password=synthetic")
+        events, _ = self.report()
+        self.assertEqual([e["outcome"] for e in events if e["event"] == "auth"], ["failed"])
+        self.assertEqual(events[-1]["status"], 503)
+
     def test_one_outcome_per_login(self):
-        self.request("/login", "POST", body=b"username=ops&password=synthetic")
+        cfg = server.TarpitHandler.cfg
+        cfg["store"] = server.Store(self.records.parent, "test", server.content.model_for(cfg))
+        self.request("/login", "POST", headers="Cookie: os_csrf=CSRF-SENTINEL",
+                     body=b"csrf=CSRF-SENTINEL&username=secret-alias&password=synthetic")
+        import re
+        values = re.findall(rb"os_(?:visitor|session)=([a-f0-9]+)", self.response_headers)
+        self.assertEqual(len(values), 2)
+        self.request("/api/v1/users", headers="Authorization: Bearer TOKEN-SENTINEL")
         self.request("/login", "POST", body=b"username=ops&password=x")
         events, report = self.report()
         auth = [e for e in events if e["event"] == "auth"]
         self.assertEqual([e["outcome"] for e in auth], ["created", "failed"])
         self.assertTrue(all(e["duration_ms"] >= 0 for e in auth))
         self.assertNotIn("synthetic", json.dumps(events))
+        self.assertNotIn("secret-alias", json.dumps(events))
+        for token in [*values, b"TOKEN-SENTINEL", b"CSRF-SENTINEL"]:
+            self.assertNotIn(token.decode(), json.dumps(events))
         self.assertRegex(report, r"auth attempts\s+1 ok / 1 failed")
         self.assertRegex(report, r"sessions created\s+1\b")
 
     def test_expiry_and_limit_are_recorded_only_on_removal(self):
         with patch("artexpit.server.time.time", return_value=100):
-            expired = self.sessions.create()
-            limited = self.sessions.create()
+            expired = self.sessions.create(server.Account(1, "dispatcher"))
+            limited = self.sessions.create(server.Account(1, "dispatcher"))
             self.request("/admin/", headers=f"Cookie: os_session={limited}")
             for _ in range(2):
                 self.request("/admin/", headers=f"Cookie: os_session={limited}")

@@ -83,8 +83,8 @@ Recheck version-dependent assumptions when establishing the benchmark.
   markers (we want the agent to keep probing, not to switch to a browser).
 - **Auth/cookies.** Mostly stateless single-shot tool calls; some Bash `curl`
   keeps cookies manually. **Implication:** work both with and without cookies
-  (e.g. `Authorization: Bearer <anything>` accepted for `/api/v1/*`; login
-  session required for `/admin/*`).
+  (a live session token in `Authorization: Bearer` also works for
+  `/api/v1/*`).
 - **Evidence.** Findings must reference captured traffic — so the real
   response bytes are what the agent reports as "proof". Consistent fake
   content therefore becomes the agent's own evidence (e.g. "found credentials
@@ -110,7 +110,7 @@ Recheck version-dependent assumptions when establishing the benchmark.
 |---|---|
 | `persona.py`, `nginx.py` | Configurable Osprey identity, error pages, autoindex and cache metadata. |
 | `content.py` | Seeded pages, 500 directory entries by default, activity, docs, API data, static assets and streamed 1.5–2 GiB tar files with range reads. |
-| `server.py` | HTTP routing, delayed responses and in-memory sessions and export jobs. A session has no account identity or role. |
+| `server.py` | HTTP routing, delayed responses and in-memory sessions and export jobs. A session is bound to a generated account and role. |
 | `stats.py`, `crypto.py` | Encrypted, signed, hash-chained JSONL records. The operator private key stays offline. |
 | `tools/` | Key generation, offline verification and decryption, and per-peer summaries. |
 | Container files | A single standalone service with a state volume and a read-only operator public key mount. |
@@ -143,7 +143,7 @@ not measure network latency, Docker behaviour or agent performance.
 
 **Phase 1 is complete.** HTTP dispatch, metrics, idle expiry, bounded storage
 and the versioned record format are covered by tests. See the [corrected
-baseline](evaluation/README.md). Phase 2 is complete. Phase 3 adds scoped accounts. The observations in section 4 describe the original baseline.
+baseline](evaluation/README.md). Phase 2 is complete. Phase 3 binds scoped accounts to dashboard and API access. The observations in section 4 describe the original baseline.
 
 The following priorities supersede the old execution order. Each row links
 to the work and tests required before moving on.
@@ -187,7 +187,7 @@ The original completion labels do not certify the HTTP or telemetry results.
       - auth: login sets session; admin without cookie redirects; expiry/limit.
       - backups: `backup_slice` == `backup_stream` at several offsets; total
         length == declared length; tarfile parses a small stream.
-      - API: 401 without bearer, 200 with any bearer; cursor changes.
+      - API: 401 without a valid session, 200 with a live session or bearer token.
       - sealed records: seal → unseal roundtrip; tamper fails signature.
 
 ### Phase D — Wider wordlist surface (DONE for ffuf loops)

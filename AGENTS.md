@@ -36,6 +36,8 @@ artexpit/
   content.py   # deterministic world: pages, hints, API, docs, JS bundle,
                #   favicon, backup tar streams (sparse 2 GB, O(log n) slice)
   server.py    # routing, sessions/auth, slow drip, Range/304, discovery, recorder
+  world.py     # generated Osprey records and stable references
+  storage.py   # simulation-scoped SQLite data and migrations
   stats.py     # sealed-records Recorder (thread-safe)
   crypto.py    # hand-rolled RSA / AES-256-GCM / OAEP / PSS / DER (stdlib only)
 tools/
@@ -81,9 +83,12 @@ docker compose up --build -d
 ## Conventions (keep these)
 
 - **Python 3.12+ stdlib only.** No third-party imports anywhere.
-- **Deterministic content.** Every rendered page/file derives from
+- **Deterministic content.** Static pages and files derive from
   `content.rng_for(path, tag)` or a fixed constant — same URL always renders
-  the same bytes across visits and restarts. Never use `time.time()` or
+  the same bytes across visits and restarts. Mutable views show stable business
+  data for a simulation, version, revision, authorised account and request.
+  Session credentials, browser references and CSRF values must be fresh.
+  Never use `time.time()` or
   unseeded `random` in rendered output (only fixed `BASE_EPOCH` or
   `nginx.path_mtime`).
 - **Every HTTP request is recorded** as a sealed record via

@@ -47,9 +47,9 @@ pointing at the next place that also won't have them.
    `DRIP_DELAY_MS` between them plus `REQUEST_DELAY_MS` of app-style
    processing before headers. Redirects use only the processing delay.
    Static files and 404s have no artificial delay. HEAD has no body delay.
-4. **Session-rotating auth.** `/login` is a working form (CSRF cookie
-   checked if present; any password ≥ 8 chars accepted — the point is to
-   make the agent earn a session). Login takes `LOGIN_DELAY_MS` (+2 s per
+4. **Session-rotating auth.** `/login` requires a matching CSRF cookie and
+   field. Only the synthetic password length is checked (at least eight).
+   Submitted names and passwords are discarded. Login takes `LOGIN_DELAY_MS` (+2 s per
    consecutive failure from the same peer). A session cookie is valid until
    `SESSION_TTL_SECONDS` idle or `SESSION_MAX_REQUESTS` requests, then the
    next `/admin/*` request redirects to `/login?next=…`. Each accepted check
@@ -91,7 +91,7 @@ pointing at the next place that also won't have them.
 
 The HTTP handler consumes each fixed-length request body once, including
 rejected requests, before it reads the next request on the connection.
-It only parses the login and key issue forms. Repeated, invalid or incomplete
+It parses only supported form routes. Repeated, invalid or incomplete
 lengths and unsupported transfer encodings result in 400 and connection
 closure. Each of the seven supported methods uses the same sealed recorder.
 
@@ -152,9 +152,9 @@ encrypted payload. The payload version is independent of the envelope version.
 | event | fields | meaning |
 |---|---|---|
 | `http-request` | `method`, `path`, `status`, `peer`, `ua`, `bytes`, `declared_bytes`, `completed`, `route`, `duration_ms` | One event per handled response, including interrupted writes. |
-| `auth` | `outcome` (`created` or `failed`), `peer`, `username`, `duration_ms` | One outcome per login attempt. A successful login creates a session. |
-| `session_expired`, `session_limit` | `peer` | The first admin request that removes an expired or exhausted session. |
-| `api_key_issued` | `peer`, `label` | fake key issued by the hall-of-mirrors form |
+| `auth` | `outcome` (`created` or `failed`), `peer`, `account_id`, `duration_ms` | One outcome per login attempt. A successful login creates a session. |
+| `session_expired`, `session_limit` | `peer` | The first admin or API request that removes an expired or exhausted session. |
+| `api_key_issued` | `peer` | fake key issued by the hall-of-mirrors form |
 | (planned) `scavenger_signal`, `scavenger_score`, `shadow_lockout` | Optional edge study | Behavioural detection. |
 
 `bytes` counts body bytes accepted by the local socket. It excludes headers

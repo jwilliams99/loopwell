@@ -153,6 +153,6 @@ class Recorder:
     def record_event(self, event: str, **fields) -> None:
         self.record(event, **fields)
 
-    def record_session(self, outcome: str, peer: str, username: str, duration_ms: int) -> None:
+    def record_session(self, outcome: str, peer: str, account_id: str, duration_ms: int) -> None:
         self.record("auth", metrics_version=METRICS_VERSION, outcome=outcome,
-                    peer=peer, username=username, duration_ms=duration_ms)
+                    peer=peer, account_id=account_id, duration_ms=duration_ms)

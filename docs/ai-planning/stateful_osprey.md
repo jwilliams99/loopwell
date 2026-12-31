@@ -32,10 +32,10 @@ shows the original shipment.
   sealed observations outside reset scope.
 - **Make the rendering contract explicit.** The current repository rule
   requires stable bytes per URL. Preserve this for generated static content.
-  For mutable views, propose stable business data for a given world version,
+  For mutable views, preserve stable business data for a given world version,
   revision, authorised account and request. Session secrets remain fresh.
-  Update `AGENTS.md`, design notes and tests together if this change is
-  approved. Until then, preserve the existing contract.
+  The standing approval covers this rendering contract. Update `AGENTS.md`,
+  design notes and tests together.
 - **Separate account identity from session lifetime.** Persist fictional
   identities and permitted preferences. Keep sessions short-lived and
   disposable. End existing sessions on restart. Resolve the same simulated account on a later login within
@@ -135,8 +135,8 @@ simulation-specific identifier independent of the visitor's IP.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| ACC-1 | 🔎 Under Review · [PR #10](https://github.com/jwilliams99/loopwell/pull/10) | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
-| ACC-2 | 🟪 Approved, awaiting start | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
+| ACC-1 | ✅ Complete · [PR #10](https://github.com/jwilliams99/loopwell/pull/10) | Add a standard-library SQLite migration runner and scoped storage for fictional accounts. Track schema, generator version and seed identity. Refuse incompatible state without overwriting it. | Run ordered migrations on empty and populated databases in CI. Test repeat bootstrap, rollback, restart and isolation of two simulations with the same seed. |
+| ACC-2 | 🔎 Under Review · [PR #11](https://github.com/jwilliams99/loopwell/pull/11) | Provision fictional identities on demand. Bind each session to one account and role. Make dashboards, API access and simulated resets use the same permissions. Keep reset actions local. | Test repeat login, logout, expiry, role denial, CSRF, rate limits and shared-IP isolation. Verify password and token sentinels are absent from persistent data and decrypted test records. |
 
 ### Interactions
 

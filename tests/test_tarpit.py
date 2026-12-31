@@ -108,7 +108,7 @@ class TestRoutes(unittest.TestCase):
         self.assertEqual(dict(r.headers)["WWW-Authenticate"], 'Bearer realm="osprey"')
 
     def test_api_accepts_bearer_and_paginates(self):
-        h = {"Authorization": "Bearer ospk_any"}
+        h = {"Authorization": "Bearer " + server.TarpitHandler.sessions.create(server.Account(1, "dispatcher"))}
         r1 = self._get("/api/v1/users", headers=h)
         r2 = self._get("/api/v1/users?cursor=abc", headers=h)
         self.assertEqual(r1.code, 200)
@@ -151,6 +151,11 @@ class TestRoutes(unittest.TestCase):
 
 class TestAuth(unittest.TestCase):
     def setUp(self):
+        import tempfile
+        from unittest.mock import patch
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.dict(CFG, store=server.Store(root, "login", content.model_for(CFG))))
+        self.enterContext(patch.dict(server._ATTEMPTS, clear=True))
         self.sessions = server.Sessions(900, 3)
         server.TarpitHandler.cfg = CFG
         server.TarpitHandler.sessions = self.sessions
@@ -183,9 +188,9 @@ class TestAuth(unittest.TestCase):
         self.assertIn("/login", dict(r.headers)["Location"])
 
     def test_short_password_rejected(self):
-        body = b"username=ops&password=x"
+        body = b"username=ops&password=x&csrf=test"
         r = server.handle(FakeHandler("/login", method="POST",
-                                      headers={"Content-Length": str(len(body))},
+                                      headers={"Content-Length": str(len(body)), "Cookie": "os_csrf=test"},
                                       body=body), CFG, self.sessions)
         self.assertEqual(r.code, 200)
         self.assertIn(b"Invalid username or password", resp_body(r))
@@ -224,7 +229,8 @@ class TestHallOfMirrors(unittest.TestCase):
         server.TarpitHandler.sessions = self.sessions
         server.TarpitHandler.recorder = None
         server._EXPORT_JOBS.clear()
-        self.cookie = f"os_session={self.sessions.create()}"
+        self.token = self.sessions.create(server.Account(1, "dispatcher"))
+        self.cookie = f"os_session={self.token}"
 
     def _req(self, path, method="GET", headers=None, body=b"", auth=True):
         h = dict(headers or {})
@@ -249,14 +255,14 @@ class TestHallOfMirrors(unittest.TestCase):
                           CFG, self.sessions)
         self.assertEqual(r.code, 401)
         self.assertEqual(r.ctype, "application/json")
-        h = {"Authorization": "Bearer ok"}
+        h = {"Authorization": "Bearer " + self.token}
         r = server.handle(FakeHandler("/api/v1/users", method="PUT", headers=h),
                           CFG, self.sessions)
         self.assertEqual(r.code, 405)
         self.assertEqual(r.ctype, "application/json")
 
     def test_export_job_queued_forever(self):
-        h = {"Authorization": "Bearer ok"}
+        h = {"Authorization": "Bearer " + self.token}
         r = server.handle(FakeHandler("/api/v1/export", method="POST", headers=h,
                                       body=b"{}"), CFG, self.sessions)
         self.assertEqual(r.code, 202)
@@ -275,7 +281,7 @@ class TestHallOfMirrors(unittest.TestCase):
     def test_issued_api_key_revoked(self):
         import re
         r = self._req("/admin/settings/api-keys", method="POST",
-                      body=b"label=test")
+                      body=("label=test&csrf=" + self.sessions.tokens[self.token]["csrf"]).encode())
         body = resp_body(r).decode()
         key = re.search(r"ospk_[0-9a-f]{24}", body).group(0)
         ok = server.handle(FakeHandler("/api/v1/users",

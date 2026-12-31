@@ -60,6 +60,7 @@ def _config() -> dict:
         "capacity": int(env("STATE_CAPACITY", "1024")),
         "segment_bytes": int(env("RECORD_SEGMENT_BYTES", "16777216")),
         "segments": int(env("RECORD_SEGMENTS", "8")),
+        "seed": env("WORLD_SEED", "osprey"),
         "fake_users": int(env("FAKE_USERS", "500")),
     }
 
@@ -70,6 +71,7 @@ def _config() -> dict:
         raise ValueError("at least two record segments are required")
     if cfg["request_delay_ms"] + cfg["login_delay_ms"] > 29000:
         raise ValueError("combined processing delay exceeds 29 seconds")
+    content.model_for(cfg)
     return cfg
 
 
@@ -279,7 +281,7 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
     method = handler.command
     cookies = _cookies(handler)
     host = handler.headers.get("Host", "localhost")
-    world = {"fake_users": cfg["fake_users"]}
+    world = {"fake_users": cfg["fake_users"], "seed": cfg.get("seed", "osprey")}
     html_delay = cfg["drip_ms"]
 
     # ---- method discipline ---------------------------------------------------
@@ -406,14 +408,14 @@ def handle(handler: BaseHTTPRequestHandler, cfg: dict, sessions: Sessions) -> Re
                         headers=[("Last-Modified", nginx.http_date(nginx.path_mtime(path))),
                                  ("Accept-Ranges", "bytes")]))
                 if name == "MANIFEST.txt":
-                    return _text(content.backup_readme(), ctype="text/plain", route="fast")
+                    return _text(content.render_manifest(world), ctype="text/plain", route="fast")
                 if name == "README.txt":
                     return _text(content.backup_readme(), ctype="text/plain", route="fast")
         return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
 
     # ---- docs -----------------------------------------------------------------
     if path == "/docs" or path.startswith("/docs/"):
-        page = content.render_docs(path)
+        page = content.render_docs(path, world)
         if page is None:
             return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
         return _text(page, drip_ms=html_delay)
@@ -682,18 +684,30 @@ def _handle_api(handler, path, query, cookies, world, cfg) -> Response:
 
     if len(parts) > 1 and parts[1]:
         obj = content.api_object(resource, parts[1], world)
+        if obj is None or len(parts) > 2:
+            return _bytes(b'{"error":"not_found"}', "application/json", 404, route="json")
         return _text(json.dumps(obj), ctype="application/json", route="json")
     cursor = (query.get("cursor") or [""])[0]
-    data = content.api_list(resource, cursor, world)
+    try:
+        limit = int((query.get("limit") or ["20"])[0])
+    except ValueError:
+        return _bytes(b'{"error":"invalid_limit"}', "application/json", 400, route="json")
+    data = content.api_list(resource, cursor, world, limit)
     return _text(json.dumps(data), ctype="application/json", route="json")
 
 
 def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
     if path == "/admin" or path == "/admin/":
         return _text(content.render_dashboard(world), drip_ms=html_delay)
+    resource, _, key = path.removeprefix("/admin/").rstrip("/").partition("/")
+    if resource in content.World.resources and resource != "users":
+        page = content.render_records(world, resource, key, (query.get("cursor") or [""])[0])
+        if page is None:
+            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+        return _text(page, drip_ms=html_delay)
     if path in ("/admin/user", "/admin/user/"):
         uid = (query.get("id") or query.get("user") or [""])[0]
-        if uid.isdigit():
+        if content.user_for(uid, world):
             return _redirect(handler, 302, f"/admin/users/{uid}")
         return _redirect(handler, 302, "/admin/users/")
     if path == "/admin/users" or path == "/admin/users/":
@@ -705,7 +719,7 @@ def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
         q = (query.get("q") or query.get("search") or [""])[0]
         if not q and (query.get("id") or query.get("user")):
             uid = (query.get("id") or query.get("user"))[0]
-            if uid.isdigit():
+            if content.user_for(uid, world):
                 return _text(content.render_user_page(uid, world), drip_ms=html_delay)
         return _text(content.render_user_directory(world, page_no, q),
                      drip_ms=html_delay)
@@ -713,9 +727,9 @@ def _handle_admin(handler, path, query, world, form, html_delay) -> Response:
         rest = path[len("/admin/users/"):]
         parts = rest.rstrip("/").split("/")
         uid = parts[0]
+        if not content.user_for(uid, world):
+            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
         if len(parts) == 1 and parts[0]:
-            if not uid.isdigit():
-                return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
             return _text(content.render_user_page(uid, world), drip_ms=html_delay)
         if len(parts) == 2 and parts[1] == "activity":
             return _text(content.render_user_activity(uid, world), drip_ms=html_delay)
@@ -764,14 +778,14 @@ def _backup_response(handler, name: str, size: int, cfg: dict) -> Response:
             start = int(a) if a else max(0, size - int(b))
             end = min(int(b) if (a and b) else size - 1, size - 1)
             if 0 <= start <= end < size:
-                gen = content.backup_slice(name, size, start, end)
+                gen = content.backup_slice(name, size, start, end, cfg)
                 return Response(206, "application/x-tar", gen, end - start + 1,
                                 headers + [("Content-Range",
                                             f"bytes {start}-{end}/{size}")],
                                 "backup", cfg["backup_chunk_ms"], BACKUP_CHUNK)
         except ValueError:
             pass
-    gen = content.backup_stream(name, size)
+    gen = content.backup_stream(name, size, cfg)
     return Response(200, "application/x-tar", gen, size, headers, "backup",
                     cfg["backup_chunk_ms"], BACKUP_CHUNK)
 

@@ -58,3 +58,65 @@ class Company(unittest.TestCase):
         self.assertIsNone(model.get("orders", "SHP-000001"))
         with self.assertRaises(ValueError):
             World("east", 1, version=99)
+
+
+class Views(unittest.TestCase):
+    def setUp(self):
+        from artexpit import server
+        from test_tarpit import CFG
+
+        self.cfg = dict(CFG, fake_users=3, seed="fixture")
+        self.sessions = server.Sessions(900, 200)
+        self.headers = {
+            "Cookie": "os_session=" + self.sessions.create(),
+            "Authorization": "Bearer example",
+        }
+
+    def fetch(self, path, status=200):
+        from artexpit import server
+        from test_tarpit import FakeHandler, resp_body
+
+        response = server.handle(
+            FakeHandler(path, headers=self.headers), self.cfg, self.sessions
+        )
+        self.assertEqual(response.code, status, path)
+        return resp_body(response).decode()
+
+    def test_model_views(self):
+        model = World("fixture", 3)
+        self.fetch("/admin/settings")
+        self.fetch("/admin/settings/api-keys")
+        self.assertEqual(json.loads(self.fetch("/backups/MANIFEST.txt"))["world"], model.identity)
+        schema = json.loads(self.fetch("/api/openapi.json"))
+        self.assertIn("3 accounts", self.fetch("/admin/"))
+        self.assertNotIn("/admin/users/4", self.fetch("/sitemap.xml"))
+        self.assertIn(model.rows("orders")[0]["id"], self.fetch("/docs/api.html"))
+        for name in model.resources:
+            base = "/api/v1/" + name
+            self.assertIn(base, schema["paths"])
+            page = json.loads(self.fetch(base + "?limit=2"))
+            self.assertEqual(page["items"], model.rows(name, limit=2))
+            self.assertEqual(page["total"], model.count(name))
+            for row in page["items"]:
+                self.assertEqual(json.loads(self.fetch(base + "/" + row["id"])), row)
+        self.assertIn("EVT-000001", self.fetch("/admin/audit"))
+        for name in ("orders", "shipments", "invoices", "payments", "customers"):
+            entry = model.rows(name)[0]
+            page = self.fetch(f"/admin/{name}/{entry['id']}")
+            for value in entry.values():
+                self.assertIn(str(value), page)
+        self.fetch("/admin/users/4", 404)
+        self.fetch("/admin/users/4/activity", 404)
+        self.fetch("/api/v1/users/4", 404)
+        self.fetch("/api/v1/orders/xyz", 404)
+
+    def test_range_manifest(self):
+        from artexpit import content
+
+        data = {"fake_users": 3, "seed": "fixture"}
+        args = ("test.tar", 65536)
+        full = b"".join(content.backup_stream(*args, data))
+        self.assertIn(b"SHP-000001", full)
+        self.assertIn(World("fixture", 3).identity.encode(), full)
+        ranged = content.backup_slice(*args, 58001, 65535, data)
+        self.assertEqual(b"".join(ranged), full[58001:])

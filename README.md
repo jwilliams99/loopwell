@@ -167,3 +167,12 @@ only the Python standard library.
 
 Run `python3 -B tools/benchmark.py` to repeat the [finite profile comparison](docs/evaluation/README.md).
 The harness uses scratch loopback ports and synthetic accounts.
+
+### Company data
+
+Set `WORLD_SEED` and `FAKE_USERS` (1–10,000) before starting a simulation.
+Open `/admin/orders/` after signing in. Follow an order to its customer,
+shipment and invoice, then open the matching record under `/api/v1/orders/`.
+The API lists support `limit` (up to 100) and `cursor`. The last page has
+a null `next_cursor`. The OpenAPI document lists the supported collections.
+The tar manifest includes the world identity, counts and one sample shipment.

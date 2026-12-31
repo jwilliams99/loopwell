@@ -123,8 +123,8 @@ Start with a single Osprey organisation. No template framework in this phase.
 
 | Unit | Status | Scope and acceptance criteria | Required validation |
 |---|---|---|---|
-| WRL-1 | 🔎 Under Review · [PR #8](https://github.com/jwilliams99/loopwell/pull/8) | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
-| WRL-2 | 🟪 Approved, awaiting start | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
+| WRL-1 | ✅ Complete · [PR #8](https://github.com/jwilliams99/loopwell/pull/8) | Generate sites, departments, employees, roles, customers, orders, shipments, invoices and payments from stable IDs. Link jobs, incidents and history to those records. | Compare separate processes and restarts for the same seed. Change the seed and verify a distinct, internally consistent company. Check amounts, dates and references. |
+| WRL-2 | 🔎 Under Review · [PR #9](https://github.com/jwilliams99/loopwell/pull/9) | Connect HTML, API lists and details, audit views, docs and backup manifests to the model. Keep the existing streamed archive format and range reads. | Crawl a bounded fixture. Resolve every referenced ID and compare shared fields. Check directory counts with a non-default world size and compare range bytes with the full small archive. |
 
 ### Accounts
 

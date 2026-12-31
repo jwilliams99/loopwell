@@ -102,7 +102,7 @@ handler and verify the sealed records without starting a public listener.
 
 CI also scans Git history with Gitleaks and checks Python duplication with
 jscpd (50 tokens minimum, 5% maximum duplication). See the
-[v0.1 plan](docs/ai-planning/loopwell_community_preview.md) for the proposed release checks.
+[v0.1 plan](docs/ai-planning/loopwell_community_preview.md) for the release checks.
 
 ## Background
 
@@ -138,14 +138,20 @@ Signing and persistent SBOM storage are required before a release pipeline
 can publish images. Repository settings remain unchanged by owner request.
 Verify check results on the exact revision before merging each PR.
 
-Initial advisory period owned by jwilliams99 through 14 January 2027 covers
-format, imports, lint, types, unused code, complexity, coverage changes,
-dependency and static findings. Review results on every PR. Promote
-clean checks first, then enforce the rest by that date. Budgets are 10
-cyclomatic complexity, 50 statements, five parameters and 1,000 lines per
-file. Coverage should stay level or improve. The check logs show skipped
-tests, coverage, duplication and scan results. Track first-pass rates and
-time to resolve findings in the PR and issue history.
+The Python checks now fail CI for formatting, import order, lint, types,
+unused code, complexity or dependency audit findings. Semgrep errors block
+the workflow. The limits are ten for cyclomatic complexity in both Radon
+and Ruff, 50 statements, five parameters and 1,000 lines per Python file.
+The optional local hook blocks on secrets, lint, format and types.
+
+Run `make tests` to reject skipped tests and empty suites. CI checks
+coverage on Python 3.12 against the PR base or previous push. A new
+branch uses its common ancestor with main. Coverage uses exact statement
+counts. If the first comparison drops, CI repeats both suites once and
+combines the paths exercised for each revision. Any remaining decrease
+fails the job. Test failures and skips fail immediately. Run the same
+comparison locally with `python3 -B .github/gates.py coverage BASE_DIRECTORY`
+using a clean checkout of the base and the developer tools above.
 
 CI fails on reported high or critical image findings. The
 [31 December image review](docs/image-review.md) reconciled all 17

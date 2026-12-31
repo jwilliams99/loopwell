@@ -1,9 +1,9 @@
-PY = artexpit tools tests
+PY = artexpit tools tests .github/gates.py
 .PHONY: radon-check complexity-check length-check black-check isort-check check tests lint format types secrets hygiene complexity audit duplication
 check: tests secrets lint format types hygiene complexity audit duplication
 
 tests:
-	python3 -B -m unittest discover -s tests -v
+	python3 -B .github/gates.py test
 secrets:
 	gitleaks git --pre-commit --staged --redact .
 lint:
@@ -20,11 +20,12 @@ hygiene:
 	vulture $(PY) --min-confidence 90
 complexity: radon-check complexity-check length-check
 radon-check:
-	radon cc -s -n C $(PY)
+	@report="$$(radon cc -s -n C $(PY))" || exit 1; \
+	if [ -n "$$report" ]; then printf '%s\n' "$$report"; exit 1; fi
 complexity-check:
 	ruff check --select C901,PLR0913,PLR0915 $(PY)
 length-check:
-	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py
+	awk 'FNR > 1000 {print FILENAME; err=1; nextfile} END {exit err}' artexpit/*.py tools/*.py tests/*.py .github/gates.py
 audit:
 	pip-audit --strict -r .github/quality.txt
 duplication:

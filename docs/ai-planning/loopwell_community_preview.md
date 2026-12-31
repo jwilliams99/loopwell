@@ -33,7 +33,7 @@ starting each phase.
 |---|---|
 | [Server](../../artexpit/server.py), [world](../../artexpit/world.py), [storage](../../artexpit/storage.py) | Preserve Python 3.12+, `artexpit`, existing environment names, routes, permissions, seeded data, simulation IDs and SQLite state. Keep business rules shared between HTML, APIs and exports. |
 | [Recorder](../../artexpit/stats.py), [crypto](../../artexpit/crypto.py), [offline reader](../../tools/verify.py) | Keep the existing record and key interfaces. Test the transition to a maintained library behind that boundary. Preserve v1 and v2 reading, v2 writing, sequence continuity and signing identity. |
-| [Makefile](../../Makefile), [checks](../../.github/workflows/checks.yml), [quality jobs](../../.github/workflows/quality.yml) | Extend current checks. The Python baseline, coverage comparison and static scan can currently fail without failing the job. The image finding gate already blocks. |
+| [Makefile](../../Makefile), [checks](../../.github/workflows/checks.yml), [quality jobs](../../.github/workflows/quality.yml) | Extend current checks. At the planning baseline, Python checks, coverage comparison and the static scan were advisory. REL-4 makes each blocking. The image finding gate already blocks. |
 | [Dockerfile](../../Dockerfile), [Compose](../../docker-compose.yml), [restart test](../../.github/container_check.py) | Reuse the pinned runtime, unprivileged UID 65532, read-only root and dedicated volume. Add a release workflow because CI currently discards the image and only prints its inventory. |
 
 ### Threat model
@@ -75,12 +75,17 @@ assets out of the large modules. The [request flow](../design.md#request-handlin
 keeps authentication, authorisation and recording in the server. Compare
 both Ruff and Radon against the complexity limit of ten.
 
+REL-4 makes the remaining workflow checks blocking. The [developer checks](../../README.md#developer-checks)
+describe how to repeat the coverage comparison. A controlled failure
+exercise checked that a genuine loss fails even after both suites repeat.
+Repository settings remain unchanged.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [REL-1](https://github.com/jwilliams99/loopwell/pull/28) | ✅ Complete | Review the base image and refresh its digest. Account for the 17 earlier Debian advisories, including unresolved items and coverage gaps. Record jwilliams99’s decision on the candidate. | Compare component inventories and upstream advisories. Run the high and critical image gate and the non-root restart test. A clean Wolfi scan alone is insufficient. |
 | [REL-2](https://github.com/jwilliams99/loopwell/pull/29) | ✅ Complete | Resolve formatting, import, lint, type and unused-code findings without changing public behaviour. | Run `make lint format types hygiene` and the complete test suite. Compare results with the initial CI report. |
-| [REL-3](https://github.com/jwilliams99/loopwell/pull/30) | 🔎 Under Review | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
-| REL-4 | ⏸️ On Hold | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
+| [REL-3](https://github.com/jwilliams99/loopwell/pull/30) | ✅ Complete | Reduce oversized and complex functions, starting with the 1,092-line server at the planning baseline. Preserve routing and recording semantics. | Meet [documented budgets](../../README.md#developer-checks). Verify HTTP, permissions, exports, storage and telemetry regressions with no coverage loss. |
+| [REL-4](https://github.com/jwilliams99/loopwell/pull/31) | 🔎 Under Review | Enforce the remaining Python quality, dependency audit, coverage and Semgrep checks in the workflows. Resolve coverage variability and retain the existing duplication, secrets, migration and image gates. | Show that controlled failures fail CI and a clean run passes on both Python versions. Flag skips and confirm a non-negative coverage change. |
 
 ## Phase 2 — protect existing installations
 

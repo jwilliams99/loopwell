@@ -1,11 +1,16 @@
 """Finite control and simulator use the same bounded synthetic client."""
 
 import unittest
+from unittest.mock import patch
 
 from tools import benchmark
 
 
 class Benchmark(unittest.TestCase):
+    def setUp(self):
+        # Each published trial has a fresh process and its own login window.
+        self.enterContext(patch.dict(benchmark.server._ATTEMPTS, clear=True))
+
     def test_reject_unknown_scenario_before_starting(self):
         for name in ("profile", "shared", "interrupt"):
             self.assertEqual(benchmark.scenario_args(name), ("--scenario", name))

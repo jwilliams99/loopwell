@@ -190,12 +190,18 @@ keep existing state recoverable and use only throwaway data for testing.
 |---|---|---|---|
 | OPS-1 | ✅ Complete · [PR #17](https://github.com/jwilliams99/loopwell/pull/17) | Reduce the container package footprint and runtime privileges. Preserve the existing state and key boundary. | Compare high and critical findings. Test a fresh volume, restart, SQLite, sealed records and refusal to write outside state. |
 | EVAL-3 | ✅ Complete · [PR #18](https://github.com/jwilliams99/loopwell/pull/18) | Let a local synthetic visitor choose when it has enough information to answer a business question. | Match controls and budgets, verify the answer, record decisions, reject foreign links and stop safely on caps or missing evidence. |
-| EVAL-4 | 🔎 Under Review · [PR #19](https://github.com/jwilliams99/loopwell/pull/19) | Repeat both controls, publish measurements and decide whether expansion is warranted. | Check medians, resource costs, stop reasons and consistency against raw observations. |
+| EVAL-4 | ✅ Complete · [PR #19](https://github.com/jwilliams99/loopwell/pull/19) | Repeat both controls, publish measurements and decide whether expansion is warranted. | Check medians, resource costs, stop reasons and consistency against raw observations. |
 
 The [directory results](../evaluation/directory.md) show 1.25× median
 requests for both policies and 2.54× and 1.95× elapsed time for search
 and paging respectively. All 36 trials met their cost limits. Keep
 further templates and the optional edge study on hold.
+
+[PR #20](https://github.com/jwilliams99/loopwell/pull/20) records the
+standalone follow-up handover (VERIFY-1). Review identified a shared
+login window between in-process tests. Isolate the tests, check each
+adjacent pair uses the same employee and verify both failure cases.
+Measurements already ran in separate processes with fresh state.
 
 ### Templates
 

@@ -11,6 +11,9 @@ assert os.getuid() != 0, "runtime must be unprivileged"
 assert not os.access("/app", os.W_OK), "the application must be read-only"
 assert os.access(state, os.W_OK), "state volume must be writable"
 assert not (state / "operator.pem").exists()
+assert "Apache License" in Path("/app/LICENSE").read_text()
+assert "Loopwell" in Path("/app/NOTICE").read_text()
+assert "Nginx, Inc." in Path("/app/NGINX-LICENSE").read_text()
 if first:
     _, public = crypto.generate_pem_pair(2048)
     (state / "test-public.pem").write_text(public)

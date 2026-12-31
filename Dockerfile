@@ -17,6 +17,7 @@ USER 0:0
 WORKDIR /app
 COPY --from=packages /packages /app/packages
 ENV PYTHONPATH=/app/packages
+COPY LICENSE NOTICE NGINX-LICENSE ./
 COPY artexpit ./artexpit
 COPY tools ./tools
 

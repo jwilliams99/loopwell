@@ -110,23 +110,21 @@ CI also scans Git history with Gitleaks and checks Python duplication with
 jscpd (50 tokens minimum, 5% maximum duplication). See the
 [v0.1 plan](docs/ai-planning/loopwell_community_preview.md) for the release checks.
 
-## Background
+## Project information
 
-The following [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/bye_artex_ai_attackers/) describes a separate project. Its results apply to Cantic. See Loopwell’s [scripted profile measurements](docs/evaluation/README.md) for its own results.
+### Background
 
-> Disclosure: I'm a co-founder of Cantic, which built the open-source plugin below (Apache 2.0; the server-side maze generator is closed).
->
-> Firewalls say no, so AI attack agents note the locked door and try the next one. Honeypots sit next to your site and hope to get touched.
->
-> We tested a different model at the app edge: the moment a visitor starts scavenging (/.env, backups, repeated refusals), we silently log only that visitor out of the real site. They still see your public pages (no "blocked" screen )- but logins, admin routes, and customer data are gone. When they keep digging, they walk into a made-up company whose orders, invoices, keys, and logs all match each other.
->
-> We built a deliberately vulnerable shop and ran 25 attacks against it on Node, Next.js, and Cloudflare. Without the plugin, all 25 got the data. With it, 0 of 25 did. We also replayed 1,040,242 recorded requests from 692 real people (public dataset) to check for false lockouts: it locked out nobody.
->
-> Caveats: it's our own test shop and scripts, and the benchmark assumes the plugin has had a week to learn what the site normally serves. A smart agent may eventually spot the fakes (which is why the lockout never depends on fooling it). It doesn't replace patching.
->
-> Curious what everyone thinks: where would an autonomous agent notice it was silently logged out first? And how would you test for false positives on shared corporate IPs?
->
-> Repo and reproduction script (npm run compare):https://github.com/vzdr/cantic-maze
+The [Cantic post](https://www.reddit.com/r/CyberNews/comments/1yt9kwq/bye_artex_ai_attackers/)
+and [related project](https://github.com/vzdr/cantic-maze) describe a
+separate experiment. Loopwell's [measurements](docs/evaluation/README.md)
+come from its own isolated fixtures.
+
+### Licence
+
+Loopwell's original work is available under the [Apache License 2.0](LICENSE).
+See the [notice](NOTICE) and [component inventory](docs/provenance.md)
+for third-party material. The [v0.1 preview notes](docs/v0.1.md) describe
+the local installation and outstanding release checks.
 
 ### Python dependencies
 

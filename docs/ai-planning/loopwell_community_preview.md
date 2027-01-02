@@ -257,3 +257,19 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
   Retain the original candidate separately for recovery.
 - Requires re-approval. Yes. Approved by jwilliams99 for local build and
   testing only on 2 January 2027. No release or distribution approval.
+
+### 2027-01-02 14:59 Australia/Sydney · Local business generation
+
+- Recorded by Codex. Start local v0.3 after the v0.2 implementation
+  while the v0.1 distribution review continues. The original sequence
+  required the preview to ship first.
+- Reason. Both implementations passed local verification. The outstanding
+  source and release checks can proceed separately.
+- Impact. Loopwell only. Permit offline generation, isolated simulator
+  selection and an administrator preview. Preserve the default runtime,
+  operator boundaries and the separate release decision.
+- Remedy. Follow the [generation plan](loopwell_business_generation.md), keep candidates private
+  and repeat the release checks against any future candidate.
+- Requires re-approval. Yes. Re-approved by jwilliams99 on
+  2027-01-02 14:59 Australia/Sydney. Wizard brief confirmed on
+  2027-01-02 15:00 Australia/Sydney.

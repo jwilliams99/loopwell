@@ -131,10 +131,14 @@ Rechecked the gates at `ff8a17b`. Use the management store, local TLS
 context and audited PyCA dependency. The fictional account and session
 code remains outside the operator trust boundary.
 
+OPS-4 passed 194 local tests and ten hosted jobs. Two independent reviewers
+verified the revised session and audit boundaries. A voluntary factor change
+must finish in its originating fresh session.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [OPS-4](https://github.com/jwilliams99/loopwell/pull/44) | 🔎 Under Review | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
-| OPS-5 | ⛔ Blocked by OPS-4 | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
+| [OPS-4](https://github.com/jwilliams99/loopwell/pull/44) | ✅ Complete | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
+| [OPS-5](https://github.com/jwilliams99/loopwell/pull/45) | 🔎 Under Review | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
 
 ## Phase 3 — browser console and rehearsal
 

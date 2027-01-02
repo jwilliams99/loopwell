@@ -331,6 +331,8 @@ const actions: Record<string, string> = {
   trends: "Activity trends",
   settings: "Settings",
   preview: "Settings preview",
+  business_choices: "Business choices",
+  business_preview: "Business preview",
   audit: "Audit history",
   invite: "Invitation",
   confirm: "Authenticator verification",

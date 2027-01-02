@@ -1,0 +1,95 @@
+.business .step {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.business > p {
+  margin-top: 14px;
+  max-width: 72ch;
+}
+.business button,
+.business a {
+  margin: 16px 22px 0 0;
+}
+.business form button {
+  margin-top: 0;
+}
+.workspace .business form {
+  max-width: none;
+  gap: 26px;
+}
+.business .choices,
+.business .samples {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 1fr 1fr 1.25fr;
+}
+.business .choices label,
+.business select {
+  min-width: 0;
+}
+.business .business-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0 0;
+}
+.business-brand svg {
+  flex: none;
+}
+.business h3,
+.business dl {
+  margin: 0;
+}
+.business h3 {
+  font-size: 1.04rem;
+  overflow-wrap: anywhere;
+}
+.business-brand h3 {
+  font-size: 1.38rem;
+  letter-spacing: -0.025em;
+}
+.business .workload {
+  text-transform: capitalize;
+}
+.workload span {
+  text-transform: none;
+}
+.business .samples {
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  padding-block: 22px;
+  margin: 22px 0;
+  border-block: 1px solid var(--line);
+}
+.samples .between {
+  padding-top: 10px;
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+.samples span {
+  color: var(--muted);
+}
+.workspace .business code {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .business .choices,
+  .business .samples {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .business .business-brand {
+    align-items: start;
+    gap: 12px;
+  }
+  .business-brand svg {
+    width: 44px;
+    height: 44px;
+  }
+  .business-brand h3 {
+    font-size: 1.15rem;
+  }
+  .business form button + button {
+    margin-top: 10px;
+  }
+}

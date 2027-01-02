@@ -18,7 +18,7 @@ from unittest.mock import patch
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.twofactor.totp import TOTP
 
-from artexpit import activity
+from artexpit import activity, business, generate
 from management import api, runtime
 
 
@@ -193,6 +193,8 @@ class ManagementAPI(unittest.TestCase):
                 "invite",
                 "settings",
                 "preview",
+                "business_choices",
+                "business_preview",
             ):
                 self.post(action, token, status=403)
             if role == "viewer":
@@ -210,6 +212,35 @@ class ManagementAPI(unittest.TestCase):
         self.assertTrue(self.post("audit", owner)["history"])
         self.post("logout", owner)
         self.post("me", owner, status=401)
+
+    def test_business_preview_matches_offline_generator(self):
+        owner = self.owner()
+        catalog = self.post("business_choices", owner)
+        for key, values in business.choices().items():
+            self.assertEqual(set(catalog[key]), set(values))
+        self.assertIn("12", catalog["size"]["small"])
+        self.assertIn("6", catalog["complexity"]["busy"])
+        for config in (
+            {},
+            {"industry": "wholesale", "size": "small", "complexity": "busy"},
+        ):
+            result = self.post("business_preview", owner, config=config)
+            definition = business.validate(result["definition"])
+            self.assertEqual(result, generate.preview(definition))
+            for key, value in config.items():
+                self.assertEqual(value, result["definition"][key])
+        for invalid in (
+            {"path": "/tmp"},
+            {"industry": ["freight"]},
+            {"version": 1},
+            {"size": "unknown"},
+            {"complexity": 4},
+            [],
+            None,
+        ):
+            self.post("business_preview", owner, status=400, config=invalid)
+        self.post("business_preview", owner, status=400)
+        self.post("business_choices", owner, status=400, config={})
 
     def test_data_states_and_configuration(self):
         owner = self.owner()

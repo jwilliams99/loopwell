@@ -6,6 +6,8 @@ import time
 from contextlib import closing, contextmanager
 from pathlib import Path
 
+from . import policy
+
 LIMIT = 10000
 RETENTION = 30 * 86400
 EVENTS = {
@@ -13,26 +15,8 @@ EVENTS = {
     "reconciled",
     "startup",
     "bootstrap",
-    "enrol",
-    "confirm",
-    "recover",
-    "login",
-    "logout",
-    "invite",
-    "role",
-    "disable",
-    "factor",
-    "password",
-    "revoke",
-    "me",
-    "sessions",
-    "accounts",
-    "user_sessions",
-    "current",
-    "trends",
-    "settings",
-    "preview",
-    "audit",
+    *policy.PUBLIC,
+    *policy.permissions("admin"),
 }
 
 # Schema 1 is the minimum recoverable store. Dropping it would erase audit history.

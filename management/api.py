@@ -11,7 +11,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from artexpit import activity, inputs
+from artexpit import activity, business, generate, inputs
 
 from . import access, runtime, setup
 
@@ -154,6 +154,10 @@ class Handler(BaseHTTPRequestHandler):
         result = self.server.service.call(action, data, token)
         if action in ("current", "trends"):
             return _aggregate(self.server.feed, action == "trends")
+        if action == "business_choices":
+            return generate.labels()
+        if action == "business_preview":
+            return generate.preview(business.generate(data["config"]))
         if action == "settings":
             return self.server.settings
         if action == "preview":

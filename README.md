@@ -53,7 +53,8 @@ See the [preview notes](docs/v0.1.md), [design notes](docs/design.md) and
 
 ## Generate a fictional business
 
-[Create and preview a business](docs/business.md) offline, then select
+Administrators can choose **Businesses** in the console or use the
+[offline generator](docs/business.md). Preview a fictional company and select
 the reviewed JSON file at startup with `ARTEXPIT_BUSINESS`. Leave it
 unset for the original Osprey installation. Use separate state and keys
 for each installation. The [distribution hold](docs/PLAN.md) still applies.

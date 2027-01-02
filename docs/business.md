@@ -17,6 +17,20 @@ sample order with its customer. The file stores only the definition.
 Copying it recreates the baseline. It carries no activity, passwords,
 keys, sessions or changes made by visitors.
 
+## Download from the console
+
+Sign in as an administrator in the [local console](management.md#browser-setup)
+and open **Businesses**. Pick any combination of industry, company size
+and complexity, then choose **Preview business**. Each field left on
+**Random** is chosen for you. **Randomise all** clears all three choices
+and opens a new preview.
+
+Check the brand, staff and sample order. Choose **Download definition**
+to save `business.json` privately. **Edit choices** discards the current
+preview, including its seed. Download first if you want to keep a copy.
+The browser cannot apply a definition. [Run it separately](#run-a-reviewed-definition)
+once you have checked the file with the preview command above.
+
 ## Version 1
 
 | Field | Meaning |

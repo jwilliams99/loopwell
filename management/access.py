@@ -111,7 +111,14 @@ class _Access:
         else:
             self._authorise(action, token)
         policy.validate(action, fields)
-        if action in ("current", "trends", "settings", "preview"):
+        if action in (
+            "current",
+            "trends",
+            "settings",
+            "preview",
+            "business_choices",
+            "business_preview",
+        ):
             return {}
         result = getattr(self, "do_" + action)(**fields)
         if action not in ("me", "sessions"):

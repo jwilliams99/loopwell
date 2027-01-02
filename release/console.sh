@@ -21,5 +21,6 @@ git archive "$revision" management console | tar -xf - -C "$work"
 )
 tar -cf "$out/operator.tar" -C "$work" LICENSE NOTICE NGINX-LICENSE requirements.txt management \
     artexpit/__init__.py artexpit/inputs.py artexpit/crypto.py artexpit/activity.py artexpit/legacy.py \
+    artexpit/business.py artexpit/generate.py artexpit/world.py artexpit/persona.py \
     console/THIRD_PARTY_LICENSES.txt console/package.json console/package-lock.json
 python3 -B -c 'from pathlib import Path; import sys; from release.verify import inventory; sys.stdout.buffer.write(inventory(Path(sys.argv[1]),console=True))' "$out" > "$out/SHA256SUMS"

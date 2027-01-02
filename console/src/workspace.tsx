@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useState } from "react";
 import { useGuard, reason } from "./guard";
 import { authorised, api } from "./client";
+import { Businesses } from "./businesses";
 import { Settings } from "./settings";
 import { Brand } from "./brand";
 import { Overview } from "./overview";
@@ -10,6 +11,7 @@ import type { Challenge } from "./flow";
 import "./workspace.css";
 const pages = {
   Overview: "current",
+  Businesses: "business_preview",
   Access: "accounts",
   Audit: "audit",
   Settings: "settings",
@@ -72,6 +74,7 @@ export function Workspace({
     Overview: (
       <Overview call={call} trends={user.permissions.includes("trends")} />
     ),
+    Businesses: <Businesses call={call} />,
     Access: <Access call={call} />,
     Audit: <Audit call={call} />,
     Settings: <Settings call={call} />,

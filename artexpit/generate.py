@@ -10,6 +10,20 @@ from . import business
 from .world import World
 
 
+def labels():
+    return {
+        "industry": {key: value.company for key, value in business.INDUSTRIES.items()},
+        "size": {
+            key: f"{key.title()} · {count} employees"
+            for key, count in business.SIZES.items()
+        },
+        "complexity": {
+            key: f"{key.title()} · {count} {'order' if count == 1 else 'orders'} per employee"
+            for key, count in business.VOLUME.items()
+        },
+    }
+
+
 def preview(definition: business.Definition):
     model = World.from_definition(definition)
     order = model.rows("orders", limit=1)[0]

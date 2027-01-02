@@ -52,19 +52,19 @@ visitors as separate untrusted inputs.
 
 ## Phase 1 — offline business and simulator
 
-**🟡 In Progress** · Gates rechecked at `8156847`.
+**🟢 Complete** · Merged 2027-01-02 15:43 Australia/Sydney. Verified CLI, Compose and isolated HTTP restart, 220 Python tests, seven console tests, two reviews and all ten hosted checks.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [GEN-1](https://github.com/jwilliams99/loopwell/pull/55) | 🔎 Under Review | Define version 1, guided and random CLI generation, deterministic preview, export and startup. Vary company, application, navigation, sector-specific records, employee count and transaction volume. Use generated staff for simulated accounts. Preserve default Osprey and isolate generated state. | Reject malformed and unsafe files. Compare fresh processes, preview, pages, API, role checks, snapshots and restart. Exercise offline CLI, Compose configuration and existing regression gates. |
+| [GEN-1](https://github.com/jwilliams99/loopwell/pull/55) | ✅ Complete | Define version 1, guided and random CLI generation, deterministic preview, export and startup. Vary company, application, navigation, sector-specific records, employee count and transaction volume. Use generated staff for simulated accounts. Preserve default Osprey and isolate generated state. | Reject malformed and unsafe files. Compare fresh processes, preview, pages, API, role checks, snapshots and restart. Exercise offline CLI, Compose configuration and existing regression gates. |
 
 ## Phase 2 — operator wizard
 
-**🔵 Not Started**
+**🟡 In Progress** · Rechecked the API, permission model, workspace, packaging and tests at `db78d34`.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| GEN-2 | ⛔ Blocked · awaits GEN-1 | Add administrator-only Businesses navigation, guided choices and random generation, sample records, branding and versioned download. Explain separate local activation. Keep all generation logic in Python. | Test denial, validation, retries, keyboard and phone layouts, no stale download after edits and exported definition replay against the CLI. Rehearse the separate operator and simulator archives. |
+| [GEN-2](https://github.com/jwilliams99/loopwell/pull/56) | 🔎 Under Review | Add administrator-only Businesses navigation, guided choices and random generation, sample records, branding and versioned download. Explain separate local activation. Keep all generation logic in Python. | Test denial, validation, retries, keyboard and phone layouts, no stale download after edits and exported definition replay against the CLI. Rehearse the separate operator and simulator archives. |
 
 ## Verification and rollback
 

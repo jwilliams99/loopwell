@@ -172,6 +172,10 @@ change your password or replace your authenticator. Complete replacement
 within five minutes of sign-in. Cancel to keep the current factor.
 Confirmation issues a new session and replaces all recovery codes.
 
+Administrators can use **Businesses** to [preview and download a fictional
+business](business.md#download-from-the-console). The preview uses generated
+examples only. It cannot read or change the running simulation.
+
 Administrators can issue a ten-minute invitation in **Access**. Pass
 the assigned operator name and single-use code privately to the recipient.
 Refresh the list after enrolment. **Manage** can change a role, revoke
@@ -215,6 +219,8 @@ in a shell command, URL or persistent browser storage.
 | `password`, `factor` | password for password changes, none for factor changes | Replace own password or begin re-enrolment. Requires fresh authentication. |
 | `current`, `trends` | None | Current rolling totals for all roles. Minute rows only for analysts and administrators. Missing and invalid feeds have no counts. Stale data carries its original update time. |
 | `settings`, `preview` | None for settings, config object for preview | Administrator reads the local settings or validates changes. Apply locally with the host launcher. |
+| `business_choices` | None | Administrator reads available industry, size and complexity options. |
+| `business_preview` | config object | Administrator generates a bounded fictional preview. Accepts optional industry, size, complexity and seed from [version 1](business.md#version-1). Empty config randomises all choices. Only the definition belongs in the download. |
 | `accounts`, `audit` | None | Administrators list operators or recent audit entries. |
 | `user_sessions` | account | Administrators list a specific operator’s session references. |
 | `invite`, `role`, `disable` | name and role, account and role, or account | Fresh administrator session required. Roles are admin, analyst and viewer. |

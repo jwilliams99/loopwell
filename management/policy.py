@@ -8,6 +8,8 @@ PERSONAL = {"me", "current", "sessions", "logout", "password", "factor", "revoke
 ADMIN = {
     "settings",
     "preview",
+    "business_choices",
+    "business_preview",
     "user_sessions",
     "invite",
     "accounts",
@@ -18,6 +20,7 @@ ADMIN = {
 FRESH = {"invite", "role", "disable", "password", "factor", "revoke"}
 FIELDS = {
     "preview": {"config"},
+    "business_preview": {"config"},
     "login": {"name", "password", "otp"},
     "enrol": {"name", "password", "code"},
     "confirm": {"ticket", "otp"},

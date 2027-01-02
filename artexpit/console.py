@@ -2,7 +2,7 @@
 
 import secrets
 
-from . import content, nginx
+from . import applications, content, nginx, persona
 from .responses import Response, _bytes, _redirect, _text
 
 
@@ -16,16 +16,11 @@ def render(request) -> Response:
     html_delay = request.cfg["drip_ms"]
     if path in ("/admin", "/admin/"):
         return _text(content.render_dashboard(world), drip_ms=html_delay)
-    resource, _, key = path.removeprefix("/admin/").rstrip("/").partition("/")
-    if resource in content.World.resources and resource != "users":
-        page = content.render_records(
-            world, resource, key, (query.get("cursor") or [""])[0]
-        )
-        if page is None:
-            return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
-        return _text(page, drip_ms=html_delay)
+    resource = path.removeprefix("/admin/").partition("/")[0]
     if resource in ("users", "user"):
         return _users(request)
+    if resource in content.World.resources or resource in applications.APPS:
+        return _records(request, resource)
     if path == "/admin/audit":
         return _audit(query, world, html_delay)
     if path == "/admin/tools/export-bridge":
@@ -33,6 +28,29 @@ def render(request) -> Response:
     if path == "/admin/backup-keys/":
         return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
     return _settings(handler, path, world, html_delay)
+
+
+def _records(request, resource):
+    key = request.path.removeprefix("/admin/").partition("/")[2]
+    if resource in applications.APPS:
+        page = (
+            applications.render(resource, key, request.query, request.world)
+            if persona.BUSINESS
+            else None
+        )
+    else:
+        page = content.render_records(
+            request.world,
+            resource,
+            key.rstrip("/"),
+            (request.query.get("cursor") or [""])[0],
+        )
+    if page is None:
+        return _bytes(nginx.error_page(404, "Not Found"), "text/html", 404)
+    response = _text(page, drip_ms=request.cfg["drip_ms"])
+    if resource in applications.APPS:
+        response.headers.append(("Cache-Control", "no-store"))
+    return response
 
 
 def _user_detail(path, world, html_delay):

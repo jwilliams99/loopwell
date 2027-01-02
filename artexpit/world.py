@@ -197,12 +197,18 @@ class World:
             return self._department(value) if kind == "departments" else value
         return str(index) if kind == "users" else f"{PREFIX[kind]}-{index:06d}"
 
-    def _numbered_record(self, kind, key):
+    def record_number(self, kind, key):
         digits = key.rsplit("-", 1)[-1]
         if len(digits) > 6 or not digits.isascii() or not digits.isdecimal():
             return None
         index = int(digits)
         if not 1 <= index <= self.count(kind) or key != self.identifier(kind, index):
+            return None
+        return index
+
+    def _numbered_record(self, kind, key):
+        index = self.record_number(kind, key)
+        if index is None:
             return None
         if kind == "users":
             return self.employee(key)

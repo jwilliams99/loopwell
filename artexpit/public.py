@@ -2,6 +2,7 @@
 
 import json
 import urllib.parse
+from pathlib import Path
 
 from . import assets, content, nginx, persona
 from .responses import _backup_response, _bytes, _maybe_304, _redirect, _text
@@ -11,7 +12,7 @@ def public_response(handler, path, world, cfg):
     html_delay = cfg["drip_ms"]
     if path == "/":
         return _text(content.render_landing(world), drip_ms=html_delay)
-    for route in (_static, _service_status, _discovery, _api_docs):
+    for route in (_app_styles, _static, _service_status, _discovery, _api_docs):
         response = route(handler, path, world, html_delay)
         if response is not None:
             return response
@@ -25,6 +26,13 @@ def public_response(handler, path, world, cfg):
         page = content.render_docs(path, world)
         if page is not None:
             return _text(page, drip_ms=html_delay)
+    return None
+
+
+def _app_styles(handler, path, world, _delay):
+    if persona.BUSINESS and path == "/static/css/applications.css":
+        css = Path(__file__).with_name("applications.css").read_bytes()
+        return _bytes(css, "text/css")
     return None
 
 

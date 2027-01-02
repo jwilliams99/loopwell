@@ -37,7 +37,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from . import actions, activity, console, content, nginx, persona, stats
+from . import actions, activity, applications, console, content, nginx, persona, stats
 from .public import public_response
 from .responses import Response, _backup_response, _bytes, _redirect, _text
 from .storage import Account, Store
@@ -268,6 +268,12 @@ def _body_size(handler, limit):
     return remaining
 
 
+def _parameters(path, data):
+    return urllib.parse.parse_qs(
+        data, keep_blank_values=bool(applications.name_for(path))
+    )
+
+
 def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
     """Consume one body before routing, even when the route will reject it."""
     remaining = _body_size(handler, limit)
@@ -281,6 +287,7 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
             "/admin/exports",
             "/api/v1/preferences",
         )
+        or applications.name_for(path) == "dispatch"
         or path.startswith(("/admin/shipments/", "/api/v1/shipments/"))
     )
     body = bytearray()
@@ -291,7 +298,7 @@ def _read_request_form(handler, path: str, limit: int) -> dict[str, list[str]]:
         if keep:
             body.extend(chunk)
         remaining -= len(chunk)
-    return urllib.parse.parse_qs(body.decode("utf-8", "replace")) if body else {}
+    return _parameters(path, body.decode("utf-8", "replace")) if body else {}
 
 
 class _Request:
@@ -302,7 +309,7 @@ class _Request:
         self.cfg = cfg
         self.sessions = sessions
         self.path = parsed.path
-        self.query = urllib.parse.parse_qs(parsed.query)
+        self.query = _parameters(self.path, parsed.query)
         self.form = form
         self.cookies = _cookies(handler)
         self.world: dict = {
@@ -421,7 +428,8 @@ def _admin_post(request, session):
     path, form, handler = request.path, request.form, request.handler
     if not _match(form.get("csrf", [""])[0], session["csrf"]):
         return _bytes(nginx.error_page(403, "Forbidden"), "text/html", 403)
-    if path.startswith("/admin/shipments/") or path == "/admin/preferences":
+    changing = path.startswith("/admin/shipments/") or path == "/admin/preferences"
+    if changing or applications.name_for(path) == "dispatch":
         return _apply(request.cfg, path, form, request.world, api=False)
     if path == "/admin/reset":
         request.sessions.reset(session["account"])
@@ -560,6 +568,8 @@ def _apply_change(cfg, path, form, world, api):
     target = path.rsplit("/", 1)[-1]
     base = "/api/v1" if api else "/admin"
     expected = "/preferences" if target == "preferences" else f"/shipments/{target}"
+    if target != "preferences" and applications.name_for(path) == "dispatch":
+        expected = f"/dispatch/{target}"
     if path != base + expected:
         raise LookupError
     if set(form) - {"event", "revision", "csrf"} or any(
@@ -597,10 +607,16 @@ def _apply(cfg, path, form, world, api):
             ctype="application/json",
             route="json",
         )
+    return _change_error(path, status, api)
+
+
+def _change_error(path, status, api):
     if api:
         return _bytes(
             b'{"error":"change_rejected"}', "application/json", status, route="json"
         )
+    if status == 409 and applications.name_for(path) == "dispatch":
+        return _text(applications.conflict(path), code=status)
     return _bytes(nginx.error_page(status, "Change rejected"), "text/html", status)
 
 

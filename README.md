@@ -57,7 +57,9 @@ Administrators can choose **Businesses** in the console or use the
 [offline generator](docs/business.md). Preview a fictional company and select
 the reviewed JSON file at startup with `ARTEXPIT_BUSINESS`. Leave it
 unset for the original Osprey installation. Use separate state and keys
-for each installation. The [distribution hold](docs/PLAN.md) still applies.
+for each installation. Generated businesses include [linked Operations,
+Dispatch and Billing applications](docs/business.md#follow-an-order-across-applications)
+in one simulator. The [distribution hold](docs/PLAN.md) still applies.
 
 ## Preview local settings
 

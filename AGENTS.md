@@ -41,6 +41,7 @@ artexpit/
   assets.py    # public resources, OpenAPI, JS bundle and favicon
   public.py    # public routes and discovery
   console.py   # authenticated console pages after access checks
+  applications.py  # generated Dispatch and Billing views, styled by applications.css
   responses.py # response chunks, redirects, Range and cache validators
   server.py    # request routing, sessions, access checks, pacing and recording
   world.py     # generated Osprey records and stable references

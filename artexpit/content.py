@@ -122,6 +122,12 @@ def _shell(title: str, body: str, crumb: str = "") -> str:
         nav = nav.replace(
             "</b>", f"</b> · <a href='/admin/orders/'>{business.sector.navigation}</a>"
         )
+        if crumb.startswith("/admin"):
+            nav = nav.replace(
+                "</b>",
+                "</b> · <a href='/admin/dispatch/'>Dispatch</a> · "
+                "<a href='/admin/billing/'>Billing</a>",
+            )
         nav = f"<div style='border-top:5px solid {business.colour}'>{nav}</div>"
     crumb_html = f"<p class='crumb'>{crumb}</p>" if crumb else ""
     return (
@@ -202,11 +208,19 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
 # admin pages
 
 
-def _action_form(path, world, revision, options):
-    buttons = "".join(
-        f"<button name='event' value='{option}'>{option.title()}</button> "
-        for option in options
-    )
+def action_form(path, world, revision, options, *, confirm_cancel=False):
+    buttons = ""
+    for option in options:
+        if confirm_cancel and option == "cancel":
+            buttons += (
+                "<details><summary>Cancel shipment</summary>"
+                "<p>Cancellation is permanent. The payment stays settled.</p>"
+                "<button name='event' value='cancel'>Confirm cancellation</button></details>"
+            )
+        else:
+            buttons += (
+                f"<button name='event' value='{option}'>{option.title()}</button> "
+            )
     return (
         f"<form action='{path}' method='post'>"
         f"<input type='hidden' name='csrf' value='{world['csrf']}'>"
@@ -227,7 +241,7 @@ def render_dashboard(world: dict) -> str:
             "<button>Reset my sessions</button></form>"
         )
         density = world.get("density", "comfortable")
-        identity += f"<p>Density: {density}</p>" + _action_form(
+        identity += f"<p>Density: {density}</p>" + action_form(
             "/admin/preferences",
             world,
             world.get("pref_revision", 0),
@@ -378,6 +392,22 @@ def render_user_activity(user_id: str, world: dict) -> str:
     )
 
 
+def _record_actions(resource, key, row, world):
+    body = ""
+    if persona.BUSINESS and resource == "orders":
+        body += (
+            f"<p><a href='/admin/dispatch/{row['shipment_id']}'>Open shipment in Dispatch</a> · "
+            f"<a href='/admin/billing/{row['invoice_id']}'>Open invoice in Billing</a></p>"
+        )
+    if resource == "shipments" and actions.allowed(world["account"], "shipment"):
+        options = actions.TRANSITIONS[row["state"]]
+        if options:
+            body += action_form(
+                f"/admin/shipments/{key}", world, row["revision"], options
+            )
+    return body
+
+
 def render_records(world, resource, key="", cursor=""):
     model = model_for(world)
     title = resource.replace("-", " ").title()
@@ -395,12 +425,7 @@ def render_records(world, resource, key="", cursor=""):
                 f"<tr><th>{field.replace('_', ' ').title()}</th><td>{text}</td></tr>"
             )
         body = "<table>" + "".join(parts) + "</table>"
-        if resource == "shipments" and actions.allowed(world["account"], "shipment"):
-            options = actions.TRANSITIONS[row["state"]]
-            if options:
-                body += _action_form(
-                    f"/admin/shipments/{key}", world, row["revision"], options
-                )
+        body += _record_actions(resource, key, row, world)
         body += f"<p><a href='/admin/{resource}/'>All {title}</a></p>"
     else:
         page = api_list(resource, cursor, world)

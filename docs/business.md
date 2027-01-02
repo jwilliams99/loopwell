@@ -2,7 +2,7 @@
 
 Use a trusted checkout with the [locked Python environment](../README.md#python-dependencies).
 Generation and preview run offline. Each definition describes one fictional
-business in the existing operations application. Omit the options to
+business shared by Operations, Dispatch and Billing. Omit the options to
 randomise all choices. Use a new output file outside the checkout.
 
 ```sh
@@ -92,3 +92,34 @@ volumes, signing keys and browser profiles even when using different
 simulation IDs. The recorder is shared within one state directory.
 For rollback preserve the stopped installation and return to the original
 software with its matching state, settings and keys. See [recovery](recovery.md).
+
+## Follow an order across applications
+
+With a generated definition active, open the local simulator. Sign in
+with fictional details only. One simulator session covers all three
+applications. Signing out closes that session across all three.
+
+1. In **Operations**, open **Customer orders** and select `ORD-000001`.
+   Check the goods, customer reference and linked records.
+2. Choose **Open shipment in Dispatch**. The first shipment starts staged
+   in a fresh installation. A dispatcher can dispatch or cancel a staged
+   shipment and mark an in-transit shipment delivered. Other roles can
+   view progress. Review cancellation carefully as it cannot be undone.
+3. Follow the invoice link to **Billing**. Compare the invoice amount
+   with the recorded payment and follow the shipment link back. Billing
+   is read-only. A shipment change never moves money or changes the
+   fictional payment.
+4. Use **Dispatch** or **Billing** in the navigation to browse twelve
+   records at a time. The board groups the current page by status.
+   Open the order link in either detail view to return to Operations.
+
+Use `/admin/dispatch/` for the board and `/admin/billing/` for the ledger.
+Both accept a one-based `page` query. Append a shipment or invoice ID
+respectively for details. Dispatch forms use the same permissions, CSRF
+token and revision checks as Operations. A stale update returns HTTP 409.
+Select **Reload shipment** before deciding whether to try again.
+
+All fictional visitors to this simulation share committed shipment changes.
+Reload other open views to see them. The existing API exposes the same
+records. The new applications require a generated business and are
+separate from the [operator console](management.md).

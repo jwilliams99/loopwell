@@ -1,23 +1,20 @@
 Created: 2026-12-31 17:40 Australia/Sydney\
 Completed: Not completed\
-Approved by: Pending\
-Approved date: Pending\
+Approved by: jwilliams99\
+Approved date: 2026-12-31 17:58 Australia/Sydney\
 Mirrors: None
 
 # Loopwell operator console
 
-**v0.2 proposal.** A homelab or small-business operator can set up one
+**v0.2 local development.** A homelab or small-business operator can set up one
 Osprey instance, enrol a second factor and see the first recorded request
 in about five minutes. A second operator can sign in with less access.
 Everything works offline once the software is available locally.
 
-The [roadmap](../PLAN.md) sets this outcome. The owner has approved the
-direction and independent PR workflow. This draft is for discussion only.
-The [preview plan](loopwell_community_preview.md#release-decision-and-rollback)
-defers v0.2 until v0.1 release and archival. Starting sooner requires an
-explicit owner decision recorded in that plan and approval of these units.
-The [distribution hold](../image-review.md) applies to the image and derived
-bundles in either case. Use isolated local tests only.
+The owner approved all eight units through independently reviewed PRs
+and an [early local start](loopwell_community_preview.md#deviations).
+The [distribution hold](../image-review.md) remains in place for the
+image and derived bundles. Use isolated local tests only.
 
 ## Operator journey
 
@@ -101,13 +98,15 @@ Record skipped tests and blockers. No phase finishes with missing evidence.
 
 ## Phase 1 — guided installation and safe monitoring
 
-**🔵 Not Started**
+**🟡 In Progress** · Started 2026-12-31 17:58 Australia/Sydney.
+Rechecked the gates against `1bf46c0`. The simulator settings, public key
+reader, Compose file and image boundaries are unchanged from the review.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| OPS-1 | 📝 Pending Approval | Add a versioned, non-secret configuration and a shared validator for wizard and CLI. Offer a dry run and an explicit local apply. Preserve existing state, refuse unsupported settings and avoid shell interpolation. | Test valid defaults, unknown versions, invalid keys, unsafe paths, port collisions, partial writes and repeat runs. Check standalone and Compose output against existing settings. |
-| OPS-2 | 📝 Pending Approval | Add optional aggregate publication and a strict reader. Keep a rolling hour of minute counts by HTTP status class, total bytes, recording health and update time. Refresh within ten seconds. Mark data stale after thirty seconds. | Check concurrent counts against synthetic sealed events, idle heartbeats, restart gaps, clock skew and failed recording. Test malformed files, symlinks, a full disk and disabled mode. Assert no visitor fields or new public route. |
-| OPS-3 | 📝 Pending Approval | Prepare the isolated management runtime, trusted local HTTPS setup and launch command. Add a separate SQLite store with ordered migrations, bounded audit history and private secret loading. Keep network access disabled until OPS-5. Extend CI, coverage and ownership checks to new paths. | Exercise clean, populated, repeated and interrupted migrations, rollback and restoration in CI. Check missing or weak secrets, refused non-local binds, permissions, cross-process isolation and absence of management files in the simulator image. |
+| [OPS-1](https://github.com/jwilliams99/loopwell/pull/41) | 🔎 Under Review | Add a versioned, non-secret configuration and a shared validator for wizard and CLI. Offer a dry run and an explicit local apply. Preserve existing state, refuse unsupported settings and avoid shell interpolation. | Test valid defaults, unknown versions, invalid keys, unsafe paths, port collisions, partial writes and repeat runs. Check standalone and Compose output against existing settings. |
+| OPS-2 | ⛔ Blocked by OPS-1 | Add optional aggregate publication and a strict reader. Keep a rolling hour of minute counts by HTTP status class, total bytes, recording health and update time. Refresh within ten seconds. Mark data stale after thirty seconds. | Check concurrent counts against synthetic sealed events, idle heartbeats, restart gaps, clock skew and failed recording. Test malformed files, symlinks, a full disk and disabled mode. Assert no visitor fields or new public route. |
+| OPS-3 | ⛔ Blocked by OPS-2 | Prepare the isolated management runtime, trusted local HTTPS setup and launch command. Add a separate SQLite store with ordered migrations, bounded audit history and private secret loading. Keep network access disabled until OPS-5. Extend CI, coverage and ownership checks to new paths. | Exercise clean, populated, repeated and interrupted migrations, rollback and restoration in CI. Check missing or weak secrets, refused non-local binds, permissions, cross-process isolation and absence of management files in the simulator image. |
 
 ## Phase 2 — management access
 
@@ -115,8 +114,8 @@ Record skipped tests and blockers. No phase finishes with missing evidence.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| OPS-4 | 📝 Pending Approval | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
-| OPS-5 | 📝 Pending Approval | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
+| OPS-4 | ⛔ Blocked by OPS-3 | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
+| OPS-5 | ⛔ Blocked by OPS-4 | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
 
 ## Phase 3 — browser console and rehearsal
 
@@ -124,9 +123,9 @@ Record skipped tests and blockers. No phase finishes with missing evidence.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| OPS-6 | 📝 Pending Approval | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
-| OPS-7 | 📝 Pending Approval | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
-| OPS-8 | 📝 Pending Approval | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
+| OPS-6 | ⛔ Blocked by OPS-5 | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
+| OPS-7 | ⛔ Blocked by OPS-6 | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
+| OPS-8 | ⛔ Blocked by OPS-7 | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
 
 ## Verification and rollback
 
@@ -155,4 +154,4 @@ Generation remains behind both roadmap milestones.
 
 ## Deviations
 
-Not applicable; plan not yet approved
+None recorded

@@ -25,15 +25,14 @@ The [legacy reader review](design.md#record-compatibility) expires on
 
 ## Release milestones
 
-Each milestone ends when its outcome is verified. The
-[operator console draft](ai-planning/loopwell_operator_console.md) awaits
-approval. Starting v0.2 before v0.1 release and archival also requires
-a recorded change to the [preview sequence](ai-planning/loopwell_community_preview.md#release-decision-and-rollback).
+Each milestone ends when its outcome is verified. The owner approved
+[local v0.2 development](ai-planning/loopwell_community_preview.md#deviations)
+while the v0.1 distribution hold remains in place.
 
 | Release | Status | What an operator can do |
 |---|---|---|
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
-| [v0.2](ai-planning/loopwell_operator_console.md) | 🔵 Not Started | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
+| [v0.2](ai-planning/loopwell_operator_console.md) | 🟡 In Progress | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
@@ -98,7 +97,7 @@ The [v0.1 gates](ai-planning/loopwell_community_preview.md#pre-implementation-ga
 cover reuse, trust boundaries and validation. Preserve existing contracts.
 Use one branch and independently reviewed PR per unit. Verify checks on
 the exact revision before merging. Keep repository settings unchanged.
-The proposed [v0.2 gates](ai-planning/loopwell_operator_console.md#pre-implementation-gates)
+The [v0.2 gates](ai-planning/loopwell_operator_console.md#pre-implementation-gates)
 cover the separate operator service. Each later milestone needs its own
 scoped plan and gates before work starts.
 
@@ -123,6 +122,15 @@ scoped plan and gates before work starts.
 - Requires re-approval. Yes. Re-approved by jwilliams99 for roadmap
   direction and planning scope, recorded 2026-12-31 14:10 Australia/Sydney.
   Implementation units and distribution remain separate decisions.
+
+### 2026-12-31 17:58 Australia/Sydney · Local v0.2 development
+
+- Recorded by Codex. Start v0.2 before the v0.1 release. The nine preview
+  units have merged and the remaining distribution checks can run separately.
+- Impact and remedy. Change the milestone sequence in Loopwell only. Keep
+  the candidate separate and retain all distribution and generation gates.
+- Requires re-approval. Yes. Re-approved by jwilliams99 on
+  2026-12-31 17:58 Australia/Sydney.
 
 <details>
 <summary>Historical reference · standalone engineering notes and original A–I checklist</summary>

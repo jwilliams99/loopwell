@@ -50,6 +50,48 @@ See the [preview notes](docs/v0.1.md), [design notes](docs/design.md) and
     - [Record handling](artexpit/crypto.py) uses PyCA cryptography. A
       [read-only adapter](artexpit/legacy.py) handles the original v1 format.
 
+## Preview local settings
+
+The v0.2 setup command prepares a new installation on a local POSIX host.
+Follow [Run](#run) for the locked dependencies and offline key generation.
+Copy only the public PEM to this host. From the checkout, preview settings
+for a new directory outside the repository.
+
+```sh
+python3 -B -m management.setup --directory "$HOME/loopwell" \
+  --public-key "$HOME/operator-pub.pem"
+```
+
+Compare the displayed SHA-256 fingerprint with one obtained independently
+on the offline machine. For example, use
+`openssl pkey -pubin -in operator-pub.pem -outform DER | openssl dgst -sha256`.
+Repeat the preview command with `--apply` followed by the verified 64 hex
+digits. Setup checks both ports again, writes the files and exits.
+Port checks do not reserve sockets. The console address is for a later unit.
+
+An optional `--config FILE` accepts a JSON object such as
+`{"version":1,"simulator_port":18010,"console_port":18011}`. Only
+`version` is required. Use distinct ports from 1024 to 65535. Both bind
+addresses are fixed to loopback. Inputs must be regular files up to 16 KiB.
+Use a new or empty private directory under a parent you own, without
+symlinks, spaces or shell characters. Setup refuses existing installations.
+After an interruption inspect any partial files and retry in a fresh directory.
+
+- `loopwell.json` contains the selected settings. `operator-pub.pem` holds
+  the validated RSA-4096 public key.
+- `standalone.env` lists the four variables for the standalone command
+  below. Set them in the process environment. Python does not load the
+  file automatically.
+- `compose.env` assigns a new project name so separate installations use
+  different named volumes. Inspect `docker compose --env-file "$HOME/loopwell/compose.env" config`
+  in a clean environment before use. Exported variables take precedence.
+  Check the loopback binding, key mount and project name. Keep using the
+  same project name on restart.
+
+Choose one runtime. Keep the generated directory in place. Never execute
+an environment file as shell code. Existing installations can continue
+using the commands below.
+
 ## Run
 
 Use a fresh Python 3.12+ virtual environment. Install the same wheels on
@@ -180,7 +222,8 @@ and Ruff, 50 statements, five parameters and 1,000 lines per Python file.
 The optional local hook blocks on secrets, lint, format and types.
 
 Run `make tests` to reject skipped tests and empty suites. CI checks
-coverage of `artexpit`, `tools` and the release scripts on Python 3.12 against the PR base or previous push. A new
+coverage of `artexpit`, `management`, `tools` and the release scripts on
+Python 3.12 against the PR base or previous push. A new
 branch uses its common ancestor with main. Coverage uses exact statement
 counts. If the first comparison drops, CI repeats both suites once and
 combines the paths exercised for each revision. Any remaining decrease

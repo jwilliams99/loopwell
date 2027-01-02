@@ -64,15 +64,15 @@ def compare_trees(base_tree):
             root = base_tree if side == "base" else Path.cwd()
             report = Path(folder) / f"{side}.json"
             env = dict(os.environ, COVERAGE_FILE=str(Path(folder) / side))
+            sources = ["artexpit", "tools"]
+            sources.extend(
+                name for name in ("release", "management") if (root / name).is_dir()
+            )
             for args in (
                 [
                     "run",
                     "--append",
-                    (
-                        "--source=artexpit,tools,release"
-                        if (root / "release").is_dir()
-                        else "--source=artexpit,tools"
-                    ),
+                    "--source=" + ",".join(sources),
                     str(Path(__file__).resolve()),
                     "test",
                 ],

@@ -31,19 +31,24 @@ verified the CLI, automated browser setup, offline upgrades and recovery.
 Use the [first-time operator trial](../release/operator-trial.md) to time
 browser trust, authenticator pairing and recovery code storage. The automated median
 of 13.57 seconds cannot establish the five-minute human target.
-The distribution hold applies to both milestones.
+
+**v0.3 local implementation complete.** Use [Businesses or the offline
+command](business.md) to create and save a fictional business definition.
+Select the file when starting a separate simulator. The current version
+supports one operations application per process across three industries.
+Distribution remains on hold for all three milestones.
 
 ## Release milestones
 
 Each milestone ends when its outcome is verified. The owner approved
-[local v0.2 development](ai-planning/loopwell_community_preview.md#deviations)
+[local v0.2 and v0.3 development](ai-planning/loopwell_community_preview.md#deviations)
 while the v0.1 distribution hold remains in place.
 
 | Release | Status | What an operator can do |
 |---|---|---|
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | [v0.2](ai-planning/complete/loopwell_operator_console.md) | 🟢 Complete locally | Set up a local instance, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
-| [v0.3](ai-planning/loopwell_business_generation.md) | 🟡 In Progress | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
+| [v0.3](ai-planning/complete/loopwell_business_generation.md) | 🟢 Complete locally | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
 | v0.6 | 🔵 Not Started | Investigate activity through a trusted analysis service, review alerts and export privacy-conscious reports and research datasets. |
@@ -153,7 +158,7 @@ scoped plan and gates before work starts.
 - Impact. Loopwell only. Permit offline generation, isolated simulator
   selection and an administrator preview. Preserve the default runtime,
   operator boundaries and the separate release decision.
-- Remedy. Follow the [generation plan](ai-planning/loopwell_business_generation.md), keep candidates private
+- Remedy. Follow the [generation plan](ai-planning/complete/loopwell_business_generation.md), keep candidates private
   and repeat the release checks against any future candidate.
 - Requires re-approval. Yes. Re-approved by jwilliams99 on
   2027-01-02 14:59 Australia/Sydney. Wizard brief confirmed on

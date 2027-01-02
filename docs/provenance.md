@@ -31,8 +31,13 @@ with trailing whitespace removed.
 
 ## Runtime and build inputs
 
-The [Dockerfile](../Dockerfile) copies the 24 application and tool modules
-and the three licence and notice files. It installs only the
+The [2 January register](image-components.md) reconciles the installed
+system packages and the [replacement evidence](../release/sqlite-results.md)
+records the local SQLite override. Source and notice checks remain open.
+
+Both replacement archives match the 25 application and tool modules
+and three licence and notice files at `2dabca8`. The [Dockerfile](../Dockerfile)
+installs only the
 [locked runtime packages](../requirements.txt) under `/app/packages`.
 The [developer lock](../.github/requirements.txt) is separate. The pip
 wheel downloaded by the build stage stays there. The base independently

@@ -10,16 +10,18 @@ Loopwell is a self-hosted defensive deception platform for homelabs and
 small businesses. Operators should be able to run a credible fictional
 organisation and learn from activity without connecting it to real accounts.
 
-**v0.1 implementation complete. Distribution is blocked.** All nine
+**v0.1 implementation complete. Distribution is blocked.** All ten
 [preview units](ai-planning/loopwell_community_preview.md) merged after
 independent review and passing checks. The [private rehearsal](../release/results.md)
 tested both Linux architectures, signature verification and rollback.
 Use the [preview notes](v0.1.md) and [recovery checklist](recovery.md)
 for local testing.
 
-Recheck the [two open SQLite advisories](image-review.md) by 14 January
-2027. Before distribution, verify fixes, finish the [component review](provenance.md),
-rebuild and verify the replacement images, and obtain release approval.
+The [local replacement](../release/sqlite-results.md) passed on ARM64
+and AMD64 without FTS5. Recheck the [vendor advisories](image-review.md)
+by 14 January 2027. Resolve the [source and notice gaps](image-components.md),
+refresh the scanner database, repeat the clean candidate builds and
+verification, and obtain release approval before distribution.
 The [legacy reader review](design.md#record-compatibility) expires on
 31 March 2027.
 

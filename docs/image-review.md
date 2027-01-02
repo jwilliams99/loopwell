@@ -37,6 +37,10 @@ passes of the [offline volume test](../release/check.sh) and review the
 full inventories before considering a candidate. Keep the original
 archives separate. An upstream fix remains preferable when available.
 
+The [private results](../release/sqlite-results.md) record both platform
+digests, the layer inspection and the remaining scanner and component
+limitations. The evidence below describes the original vendor build.
+
 ## Original vendor image
 
 Reviewed 31 December 2026 for [REL-1](ai-planning/loopwell_community_preview.md#phase-1--resolve-release-blockers).

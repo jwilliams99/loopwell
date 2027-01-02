@@ -18,8 +18,9 @@ security agent. The [roadmap](docs/PLAN.md) prioritises realism and useful
 defensive intelligence. The 10× slowdown remains a research target.
 
 **v0.1 is ready for local testing only.** The [private rehearsal](release/results.md)
-covered both Linux architectures. Two [SQLite advisories](docs/image-review.md)
-and the remaining [component checks](docs/provenance.md) block distribution.
+covered both Linux architectures. The [replacement images](release/sqlite-results.md)
+passed without SQLite FTS5. [Component checks](docs/provenance.md),
+a fresh candidate review and release approval still block distribution.
 See the [preview notes](docs/v0.1.md), [design notes](docs/design.md) and
 [contributor guidance](AGENTS.md).
 
@@ -284,10 +285,10 @@ using a clean checkout of the base and the developer tools above.
 
 CI fails on reported high or critical image findings. The
 [31 December image review](docs/image-review.md) reconciled all 17
-earlier Debian advisories. Two SQLite advisories remain open despite
-a passing scan. On 31 December 2026, jwilliams99 approved this image
-for local testing only. Recheck the open issues by 14 January 2027.
-Distribution stays blocked until fixes are verified and release checks pass.
+earlier Debian advisories. Two SQLite advisories still cover
+the vendor build. The [local replacement](docs/image-review.md#local-replacement)
+omits the affected feature on both architectures. Recheck the vendor
+by 14 January 2027. Distribution remains blocked.
 
 ### Limits and recovery
 

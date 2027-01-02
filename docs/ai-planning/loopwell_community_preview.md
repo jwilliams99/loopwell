@@ -11,9 +11,10 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**The original nine units have merged. Distribution is blocked.**
-The [private rehearsal](../../release/results.md) passed. The
-[image review](../image-review.md) leaves two SQLite advisories open.
+**All ten local units have merged. Distribution is blocked.**
+The [replacement rehearsal](../../release/sqlite-results.md) verified
+both Linux images without FTS5. Recheck the vendor advisories and
+[component gaps](../image-components.md) before any distribution.
 jwilliams99 owns the follow-up by **14 January 2027**.
 
 The owner approved implementation through independently reviewed PRs.
@@ -160,7 +161,9 @@ does not approve a release.
 
 ## Phase 4 — verify a local replacement image
 
-**🟡 In Progress** · 2 January 2027 Australia/Sydney. Rechecked the
+**🟢 Complete** · 2027-01-02 14:46 Australia/Sydney. Two independent
+reviews and ten hosted checks passed for the merged revision. See the
+[local test results](../../release/sqlite-results.md). Rechecked the
 [build](../../Dockerfile), [volume test](../../.github/container_check.py),
 [release workflow](../../release/README.md) and threat model against
 `f829e74`. Keep the pinned Python base and existing scanner gates.
@@ -169,14 +172,14 @@ application, console, signing keys and compiler stay out of the image.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [REL-10](https://github.com/jwilliams99/loopwell/pull/52) | 🔎 Under Review | Pin the build-only compiler and verified SQLite source. Remove FTS5 from the simulator image without changing stored data, the host or release permissions. | First reject the old image. Check the active library, unavailable FTS5 and absent compiler. Build and scan both Linux architectures. Repeat the unprivileged offline volume and restart checks. Record the replacement provenance and remaining distribution blockers. |
+| [REL-10](https://github.com/jwilliams99/loopwell/pull/52) | ✅ Complete | Pin the build-only compiler and verified SQLite source. Remove FTS5 from the simulator image without changing stored data, the host or release permissions. | First reject the old image. Check the active library, unavailable FTS5 and absent compiler. Build and scan both Linux architectures. Repeat the unprivileged offline volume and restart checks. Record the replacement provenance and remaining distribution blockers. |
 
 ## Release decision and rollback
 
 **⏸️ On Hold** · Keep the plan open. No tag, release signing or image
-distribution has been authorised. The remaining work is to verify the
-SQLite fixes, complete the [upstream notice and source review](../provenance.md),
-rebuild and recheck the exact replacement, then obtain the owner's
+distribution has been authorised. Complete the [notice and source review](../provenance.md),
+refresh the scanner database, rebuild twice and recheck the exact
+candidate including the active SQLite library. Then obtain the owner's
 release decision. Revisit the v1 scanner exception by 31 March 2027.
 
 - Require all implementation PRs merged with independent reviews and passing checks on

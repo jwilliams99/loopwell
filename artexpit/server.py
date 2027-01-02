@@ -19,6 +19,7 @@ Every request is recorded as a sealed stat (see stats.py).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -36,7 +37,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from . import actions, console, content, nginx, persona, stats
+from . import actions, activity, console, content, nginx, persona, stats
 from .public import public_response
 from .responses import Response, _backup_response, _bytes, _redirect, _text
 from .storage import Account, Store
@@ -47,6 +48,7 @@ def _config() -> dict:
         return os.environ.get(name, default)
 
     cfg: dict = {
+        "activity_dir": env("ARTEXPIT_ACTIVITY_DIR", ""),
         "host": env("ARTEXPIT_HOST", "127.0.0.1"),
         "port": int(env("ARTEXPIT_PORT", "18010")),
         "operator_pub": Path(env("OPERATOR_PUBKEY", "./keys/operator-pub.pem")),
@@ -879,6 +881,9 @@ class TarpitHandler(BaseHTTPRequestHandler):
             duration_ms=round((time.monotonic() - started) * 1000),
         )
 
+        if counters := self.cfg.get("counters"):
+            counters.add(resp.code, sent)
+
     do_GET = do_HEAD = do_POST = _serve
     do_OPTIONS = do_PUT = do_DELETE = do_PATCH = _serve
 
@@ -939,6 +944,7 @@ class _Server(socketserver.ThreadingTCPServer):
 
 def serve() -> None:
     cfg = _config()
+    activity.validate(cfg)
     cfg["state"].mkdir(parents=True, exist_ok=True)
     recorder = stats.open_recorder(
         cfg["state"], cfg["operator_pub"], cfg["segment_bytes"], cfg["segments"]
@@ -951,7 +957,11 @@ def serve() -> None:
     TarpitHandler.sessions = Sessions(
         cfg["session_ttl"], cfg["session_max_requests"], cfg["capacity"]
     )
-    with _Server((cfg["host"], cfg["port"]), TarpitHandler) as httpd:
+    # Start only after binding. Drain worker threads before the final snapshot.
+    with contextlib.ExitStack() as cleanup, _Server(
+        (cfg["host"], cfg["port"]), TarpitHandler
+    ) as httpd:
+        cfg["counters"] = cleanup.enter_context(activity.monitor(cfg, recorder))
         print(f"artexpit listening on {cfg['host']}:{cfg['port']}")
 
         def terminate(*_):

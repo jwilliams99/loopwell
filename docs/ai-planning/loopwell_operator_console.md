@@ -102,10 +102,15 @@ Record skipped tests and blockers. No phase finishes with missing evidence.
 Rechecked the gates against `1bf46c0`. The simulator settings, public key
 reader, Compose file and image boundaries are unchanged from the review.
 
+OPS-1 passed 153 local tests and ten hosted jobs. Two independent
+reviewers checked the command. A disposable installation matched the
+offline fingerprint and rendered a separate Compose volume, loopback
+port and read-only public key. No services started during setup.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [OPS-1](https://github.com/jwilliams99/loopwell/pull/41) | 🔎 Under Review | Add a versioned, non-secret configuration and a shared validator for wizard and CLI. Offer a dry run and an explicit local apply. Preserve existing state, refuse unsupported settings and avoid shell interpolation. | Test valid defaults, unknown versions, invalid keys, unsafe paths, port collisions, partial writes and repeat runs. Check standalone and Compose output against existing settings. |
-| OPS-2 | ⛔ Blocked by OPS-1 | Add optional aggregate publication and a strict reader. Keep a rolling hour of minute counts by HTTP status class, total bytes, recording health and update time. Refresh within ten seconds. Mark data stale after thirty seconds. | Check concurrent counts against synthetic sealed events, idle heartbeats, restart gaps, clock skew and failed recording. Test malformed files, symlinks, a full disk and disabled mode. Assert no visitor fields or new public route. |
+| [OPS-1](https://github.com/jwilliams99/loopwell/pull/41) | ✅ Complete | Add a versioned, non-secret configuration and a shared validator for wizard and CLI. Offer a dry run and an explicit local apply. Preserve existing state, refuse unsupported settings and avoid shell interpolation. | Test valid defaults, unknown versions, invalid keys, unsafe paths, port collisions, partial writes and repeat runs. Check standalone and Compose output against existing settings. |
+| [OPS-2](https://github.com/jwilliams99/loopwell/pull/42) | 🔎 Under Review | Add optional aggregate publication and a strict reader. Keep a rolling hour of minute counts by HTTP status class, total bytes, recording health and update time. Refresh within ten seconds. Mark data stale after thirty seconds. | Check concurrent counts against synthetic sealed events, idle heartbeats, restart gaps, clock skew and failed recording. Test malformed files, symlinks, a full disk and disabled mode. Assert no visitor fields or new public route. |
 | OPS-3 | ⛔ Blocked by OPS-2 | Prepare the isolated management runtime, trusted local HTTPS setup and launch command. Add a separate SQLite store with ordered migrations, bounded audit history and private secret loading. Keep network access disabled until OPS-5. Extend CI, coverage and ownership checks to new paths. | Exercise clean, populated, repeated and interrupted migrations, rollback and restoration in CI. Check missing or weak secrets, refused non-local binds, permissions, cross-process isolation and absence of management files in the simulator image. |
 
 ## Phase 2 — management access

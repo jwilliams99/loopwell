@@ -287,3 +287,31 @@ A path transition records consecutive observations, without inferring a
 visitor's intent. Login and expiry totals include events outside a trace.
 Worker CPU measures HTTP threads including recording. Process CPU and peak
 resident memory also include the local client and harness.
+
+## Local activity snapshot
+
+The [optional publisher](../artexpit/activity.py) receives only HTTP
+status and sent body bytes after the sealed recorder returns. A separate
+thread replaces a single file every five seconds, even when idle.
+This local feed is advisory. A compromised writer could report false
+numbers. Use the offline verifier for evidence.
+
+Version 1 is exactly 2,901 bytes in network byte order. The header contains
+`LWA1`, start and update times in whole Unix seconds (two unsigned 64-bit
+integers) and one byte for recording health (1 available, 0 failed).
+Sixty rows end with the current UTC minute, oldest first. Each row has
+six unsigned 64-bit values for counts of 1xx through 5xx responses and
+total body bytes sent. Disconnects contribute the actual bytes sent.
+The reader removes zero padding before startup. The first and last observed
+minutes may be partial.
+
+Read only `activity.bin` on the dedicated read-only mount using
+`activity.read`. Reject unsafe files, future updates and malformed data.
+Treat missing or invalid data as unavailable. Data over 30 seconds old
+is stale. A new process or a backwards clock step starts a fresh window.
+Do not fill earlier gaps or compare across starts. A recording failure
+stops new counts and sets the health flag on the next update. A failed
+publication leaves the previous file to age out and never blocks recording.
+An interrupted temporary file can be inspected with the simulator stopped.
+Keep the [installation boundaries](../README.md#optional-local-activity-counters)
+in place even when running locally.

@@ -180,7 +180,8 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
   matching backup. Reconcile any later records offline before resuming.
   Never overwrite the only copy or resume a v2 chain with a v1 writer.
 - Publish only after the owner accepts the candidate. Record the release
-  reference and completion time, then archive this plan and scope v0.2.
+  reference and completion time, then archive this plan. Local v0.2 work
+  may start earlier under the approved sequence below.
 
 ## Deviations
 
@@ -218,3 +219,13 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
 - Remedy. Keep the current sequence until the owner approves the change.
   Do not publish either image or start generation.
 - Requires re-approval. Yes. Re-approved by and date pending.
+
+### 2026-12-31 17:58 Australia/Sydney · Approved v0.2 sequence
+
+- Recorded by Codex. Start local [v0.2 work](loopwell_operator_console.md)
+  before release and archival because the nine preview units have merged.
+- Impact and remedy. Loopwell milestone order only. Keep the candidate
+  separate and preserve the image review deadline, component checks and
+  release decision. Neither distribution nor generation is authorised.
+- Requires re-approval. Yes. Re-approved by jwilliams99 on
+  2026-12-31 17:58 Australia/Sydney.

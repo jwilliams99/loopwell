@@ -101,6 +101,8 @@ supports MFA, recovery and roles through an opt-in [loopback HTTPS API](docs/man
 
 [Build the console](docs/management.md#browser-setup) before starting
 the API. Use a dedicated browser profile with verified certificate trust.
+The [overview and access controls](docs/management.md#monitoring-and-access)
+show recording health, recent totals and role-specific tools.
 Operator accounts are separate from the fictional Osprey login.
 
 ## Optional local activity counters

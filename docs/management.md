@@ -144,6 +144,40 @@ a local test fixture.
    choose **Recover access** and enter the password and an unused
    recovery code. Interrupted setup needs a fresh code.
 
+## Monitoring and access
+
+**Overview** refreshes from local counters about every five seconds.
+Read-only operators see up to 60 minutes of totals. Analysts and
+administrators can select the last 15 or 60 minute buckets and inspect
+the HTTP classes and minute table. Times use the browser’s local zone.
+The first and last minute may be partial. The totals start no earlier
+than the most recent recorder start. A changed start time flags a
+restart, including a counter reset after a clock change.
+
+Treat counts as advisory. Missing or invalid feeds and a failed connection
+show no totals. A report older than 30 seconds shows its original time and
+a delay warning. A recording failure requires a [storage check](recovery.md).
+Automatic activity requests do not extend the 15-minute session idle
+deadline. An open dashboard can sign you out. Outside the overview,
+private screens check the session every ten seconds and close on a
+failed check. If sign-out fails, the browser drops its token locally.
+After reconnecting, sign in and revoke the old session. Sign in again for sensitive
+actions more than five minutes after authentication.
+
+**My account** lists active sessions and lets you revoke a session,
+change your password or replace your authenticator. Complete replacement
+within five minutes of sign-in. Cancel to keep the current factor.
+Confirmation issues a new session and replaces all recovery codes.
+
+Administrators can issue a ten-minute invitation in **Access**. Pass
+the assigned operator name and single-use code privately to the recipient.
+Refresh the list after enrolment. **Manage** can change a role, revoke
+a session or permanently disable an account. Role changes and disablement
+also cancel that operator’s sessions and pending invitations. The server
+protects the last administrator. **Audit** lists recent administrative
+events, including denials, by time and numeric references. Match operator
+numbers with the Access list. Use the offline tools for visitor records.
+
 ## Management API
 
 Run one API process under the management account. Give it a trusted

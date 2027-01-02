@@ -1,3 +1,4 @@
+import { monitor } from "./monitor.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
@@ -144,6 +145,7 @@ async function check(page, fixture) {
   assert.equal(await button("Open console").isDisabled(), true);
   await page.getByRole("checkbox").check();
   await click("Open console");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await checkSettings(page);
   await page.route(
     "**/api/v1/preview",
@@ -153,6 +155,23 @@ async function check(page, fixture) {
   await click("Check settings");
   await page.getByText(/session has ended/).waitFor();
   await recover(page, recovery, password);
+  await monitor(
+    page,
+    async () => {
+      const other = await page.context().newPage();
+      other.setDefaultTimeout(15000);
+      await other.route("**/*", (route) => forward(route, fixture));
+      await other.goto(fixture.origin);
+      return other;
+    },
+    otp,
+  );
+  await click("Audit");
+  await page.getByText("Initial setup").waitFor();
+  await page.route("**/api/v1/logout", (route) => route.abort());
+  await click("Sign out");
+  await page.getByText(/signed out locally/i).waitFor();
+  assert.equal(await button("Audit").count(), 0);
   assert.deepEqual(errors, []);
 }
 async function recover(page, recovery, password) {
@@ -211,8 +230,7 @@ async function recover(page, recovery, password) {
 
   await field("Authenticator code").fill(otp(seed));
   await click("Sign in");
-  await page.getByText(/Signed in as owner/).waitFor();
-  await click("Sign out");
+  await page.getByText("Recording healthy", { exact: true }).waitFor();
 }
 
 for (const width of [1280, 375]) {

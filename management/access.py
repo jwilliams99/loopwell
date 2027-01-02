@@ -132,9 +132,11 @@ class _Access:
             raise Denied()
         if action in policy.FRESH and self.time - row["issued"] >= 300:
             raise Denied()
-        self.db.execute(
-            "UPDATE sessions SET seen=? WHERE id=?", (self.time, row["session"])
-        )
+        # The overview polls automatically. Only intentional actions extend idle access.
+        if action not in ("current", "trends"):
+            self.db.execute(
+                "UPDATE sessions SET seen=? WHERE id=?", (self.time, row["session"])
+            )
 
     def do_me(self):
         role = self.identity["role"]

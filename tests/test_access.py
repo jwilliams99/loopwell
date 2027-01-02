@@ -239,6 +239,16 @@ class Access(unittest.TestCase):
                 "recover", name="owner", password=self.password, code=owner["codes"][1]
             )
 
+    def test_monitoring_never_extends_idle_deadline(self):
+        account, _ = self.owner()
+        token = account["token"]
+        self.clock.return_value += 899
+        for action in ("current", "trends"):
+            self.call(action, token)
+        self.clock.return_value += 1
+        with self.assertRaises(access.Unauthenticated):
+            self.call("me", token)
+
     def test_sessions_and_restart(self):
         owner, seed = self.owner()
         self.clock.return_value += 301

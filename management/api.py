@@ -11,7 +11,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from artexpit import activity
+from artexpit import activity, inputs
 
 from . import access, runtime, setup
 
@@ -99,7 +99,7 @@ def _payload(reader, length):
     raw = reader.read(length)
     if len(raw) != length:
         raise Refused(400)
-    data = json.loads(raw.decode(), object_pairs_hook=setup.unique_fields)
+    data = json.loads(raw.decode(), object_pairs_hook=inputs.unique_fields)
     if not isinstance(data, dict):
         raise Refused(400)
     return data

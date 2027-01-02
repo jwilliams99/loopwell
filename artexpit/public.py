@@ -178,7 +178,7 @@ _DOC_PAGES = {
     "/static/redoc.html": (
         "<h1>API reference</h1><p>OpenAPI schema: "
         "<a href='/api/openapi.json'>/api/openapi.json</a>. "
-        "Bearer tokens from vault.osprey.internal are required.</p>"
+        f"Bearer tokens from vault.{persona.SLUG}.internal are required.</p>"
     ),
 }
 

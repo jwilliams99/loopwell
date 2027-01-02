@@ -188,7 +188,7 @@ def render_app_js(world: dict) -> str:
         )
     parts.append(";".join(js))
     parts.append(
-        f"window.OSPREY={{version:'{persona.APP_VERSION}',build:'{persona.BUILD}',"
+        f"window.{persona.SLUG.upper()}={{version:'{persona.APP_VERSION}',build:'{persona.BUILD}',"
         f"statusEndpoint:'/status',apiBase:'/api/v1'}};"
     )
     return "".join(parts)
@@ -197,7 +197,7 @@ def render_app_js(world: dict) -> str:
 def render_logo_svg() -> str:
     return (
         "<svg xmlns='http://www.w3.org/2000/svg' width='84' height='84'>"
-        "<rect width='84' height='84' rx='12' fill='#2b3a4a'/>"
+        f"<rect width='84' height='84' rx='12' fill='{persona.COLOUR}'/>"
         "<path d='M14 56 L42 22 L70 56 L58 56 L42 36 L26 56 Z' fill='#e8edf2'/>"
         "<circle cx='42' cy='64' r='6' fill='#e8edf2'/></svg>"
     )
@@ -206,13 +206,14 @@ def render_logo_svg() -> str:
 def render_favicon() -> bytes:
     """Deterministic 16x16 ICO (BMP payload), stdlib-built."""
     rng = rng_for("/favicon.ico", "fav")
+    background = bytes.fromhex(persona.COLOUR[1:])
     px = bytearray()
     for y in range(15, -1, -1):  # BMP rows are bottom-up
         for x in range(16):
             # a crude "O" glyph on a dark disc
             d2 = (x - 8) ** 2 + (y - 8) ** 2
             ring = 20 <= d2 <= 42
-            c = (232, 237, 242) if ring else (43, 58, 74)
+            c = (232, 237, 242) if ring else tuple(background)
             if rng.random() < 0.02:  # a couple of noisy pixels: real favicon junk
                 c = (rng.randrange(64), rng.randrange(64), rng.randrange(64))
             px += bytes(c)

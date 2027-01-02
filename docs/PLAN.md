@@ -43,14 +43,15 @@ while the v0.1 distribution hold remains in place.
 |---|---|---|
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | [v0.2](ai-planning/complete/loopwell_operator_console.md) | 🟢 Complete locally | Set up a local instance, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
-| v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
+| [v0.3](ai-planning/loopwell_business_generation.md) | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
 | v0.6 | 🔵 Not Started | Investigate activity through a trusted analysis service, review alerts and export privacy-conscious reports and research datasets. |
 | v0.7 | 🔵 Not Started | Optionally use a model during generation and install validated community extensions. Keep offline generation fully functional. |
 | v1.0 | 🔵 Not Started | Run a stable community release with tested upgrades, recovery, documented limits and independent readiness evidence. |
 
-Generation work follows **both v0.1 and v0.2**. The v0.1 release remains on hold. Continue evaluation
+The owner approved local generation alongside the v0.1 release review.
+Distribution remains on hold. Continue evaluation
 throughout. Live upstream routing, changes to real sessions and any
 separate edge study remain on hold. The old template tasks are inputs to
 v0.3 and v0.4.
@@ -141,6 +142,22 @@ scoped plan and gates before work starts.
   the candidate separate and retain all distribution and generation gates.
 - Requires re-approval. Yes. Re-approved by jwilliams99 on
   2026-12-31 17:58 Australia/Sydney.
+
+### 2027-01-02 14:59 Australia/Sydney · Local business generation
+
+- Recorded by Codex. Start local v0.3 after the v0.2 implementation
+  while the v0.1 distribution review continues. The original sequence
+  required the preview to ship first.
+- Reason. Both implementations passed local verification. The outstanding
+  source and release checks can proceed separately.
+- Impact. Loopwell only. Permit offline generation, isolated simulator
+  selection and an administrator preview. Preserve the default runtime,
+  operator boundaries and the separate release decision.
+- Remedy. Follow the [generation plan](ai-planning/loopwell_business_generation.md), keep candidates private
+  and repeat the release checks against any future candidate.
+- Requires re-approval. Yes. Re-approved by jwilliams99 on
+  2027-01-02 14:59 Australia/Sydney. Wizard brief confirmed on
+  2027-01-02 15:00 Australia/Sydney.
 
 <details>
 <summary>Historical reference · standalone engineering notes and original A–I checklist</summary>

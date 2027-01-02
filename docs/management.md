@@ -91,7 +91,7 @@ clients and the management API.
   most eight live sessions. Restart, role or credential changes and
   disablement invalidate prior access. Logout and individual revocation
   also cancel any factor replacement tied to the session.
-- The [role table](ai-planning/loopwell_operator_console.md#operator-journey)
+- The [role table](ai-planning/complete/loopwell_operator_console.md#operator-journey)
   governs every operation. Administrators can list session references
   per account and revoke access. The final active administrator cannot
   be disabled or demoted. Account names, passwords, seeds, tokens,
@@ -279,5 +279,5 @@ private copy. Restore ownership and permissions before running the
 offline checks. On failure keep the failed copy, return to the previous
 software and restore the matching backup. Do not edit SQLite manually.
 Before enabling access after any restore, follow the
-[revocation checks](ai-planning/loopwell_operator_console.md#verification-and-rollback).
+[revocation checks](ai-planning/complete/loopwell_operator_console.md#verification-and-rollback).
 Keep access closed without trusted current evidence of accounts and factors.

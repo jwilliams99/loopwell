@@ -29,7 +29,7 @@ material out of persistent browser storage.
 
 ## References
 
-The [operator journey](docs/ai-planning/loopwell_operator_console.md#operator-journey)
+The [operator journey](docs/ai-planning/complete/loopwell_operator_console.md#operator-journey)
 sets the sequence. The [Osprey console](artexpit/console.py) identifies
 the fictional routes and application navigation to keep out of this
 service. The Loopwell visual decisions come from the approved brief.

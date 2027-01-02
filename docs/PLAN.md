@@ -34,9 +34,13 @@ of 13.57 seconds cannot establish the five-minute human target.
 
 **v0.3 local implementation complete.** Use [Businesses or the offline
 command](business.md) to create and save a fictional business definition.
-Select the file when starting a separate simulator. The current version
-supports one operations application per process across three industries.
-Distribution remains on hold for all three milestones.
+Select the file when starting a separate simulator. Version 0.3 introduced
+one operations application per process across three industries.
+
+**v0.4 local implementation complete.** [Follow an order](business.md#follow-an-order-across-applications)
+through Operations, Dispatch and Billing in one generated business.
+Fictional visitors share shipment changes. Billing remains read-only.
+Distribution remains on hold for all four milestones.
 
 ## Release milestones
 
@@ -49,7 +53,7 @@ while the v0.1 distribution hold remains in place.
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | [v0.2](ai-planning/complete/loopwell_operator_console.md) | 🟢 Complete locally | Set up a local instance, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | [v0.3](ai-planning/complete/loopwell_business_generation.md) | 🟢 Complete locally | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
-| [v0.4](ai-planning/loopwell_linked_applications.md) | 🟡 In Progress | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
+| [v0.4](ai-planning/complete/loopwell_linked_applications.md) | 🟢 Complete locally | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
 | v0.6 | 🔵 Not Started | Investigate activity through a trusted analysis service, review alerts and export privacy-conscious reports and research datasets. |
 | v0.7 | 🔵 Not Started | Optionally use a model during generation and install validated community extensions. Keep offline generation fully functional. |
@@ -81,6 +85,21 @@ The [six AI visits](evaluation/visitor.md) measured 1.72× wall time and
 6.80× requests. Two pairs completed unequal amounts of work on the dispatch
 task. The pilot did not measure recognition or the usefulness of the intelligence.
 [Scripted comparisons](../README.md#evaluation-results) remain regression checks.
+
+### Local v0.4 verification
+
+[APP-1](https://github.com/jwilliams99/loopwell/pull/58) at `86651ee`
+merged after two independent code approvals and ten successful
+hosted checks. All 228 Python tests and seven operator console tests
+passed locally. The focused tests covered the three industries, denied
+actions, duplicate fields, pagination, stored changes and API agreement.
+
+A local Chrome rehearsal at 375 and 1280 pixels followed an order across
+the applications. It checked keyboard use, cancellation confirmation,
+conflicting updates in two tabs, return to the second page, delivery
+and logout. Design and accessibility reviewers checked the revised
+captures. A private container check verified both lists and the stylesheet
+under the runtime user with network access disabled.
 
 ## Product decisions
 
@@ -115,7 +134,7 @@ Use one branch and independently reviewed PR per unit. Verify checks on
 the exact revision before merging. Keep repository settings unchanged.
 The [v0.2 gates](ai-planning/complete/loopwell_operator_console.md#pre-implementation-gates)
 cover the separate operator service. The [generator](ai-planning/complete/loopwell_business_generation.md)
-and [linked application gates](ai-planning/loopwell_linked_applications.md#pre-implementation-gates)
+and [linked application gates](ai-planning/complete/loopwell_linked_applications.md#pre-implementation-gates)
 cover local v0.3 and v0.4. Each later milestone needs its own plan and gates.
 
 ## Deviations

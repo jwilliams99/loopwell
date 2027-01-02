@@ -1,5 +1,44 @@
 # Container image review
 
+## Local replacement
+
+On 2 January 2027 the owner approved a local replacement build and
+tests on both architectures. **Distribution remains blocked.** This
+change applies only to newly built simulator images. It leaves existing
+archives, host Python, the management service and vendor packages alone.
+
+The [Dockerfile](../Dockerfile) builds the SQLite 3.55.0 amalgamation
+directly with a digest-pinned GCC 15 Bookworm stage. Compilation runs
+without networking. It keeps the base's optional SQLite features apart
+from [FTS5](https://sqlite.org/fts5.html#compiling_and_using_fts5).
+The final stage takes the merged filesystem, including the original APK
+database and vendor SBOMs, to avoid carrying the old library in a lower
+layer. The compiler and source tree stay in the build stage.
+
+| Input | Verification |
+|---|---|
+| [SQLite archive](https://sqlite.org/2026/sqlite-autoconf-3550000.tar.gz) | [Published SHA3-256](https://sqlite.org/download.html) checked on 2 January 2027, `21ba795069fe2197759d1622c281c299e1953c6640c327bc5604e2b0a8367a27` |
+| Same archive | Docker ADD SHA-256 `1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8` |
+| Compiler | GCC 15 Bookworm index `sha256:9ca91b05c7b07d2979f16413e8b2cd6ec8a7c80ffca4121ccab0aeba33f90460` |
+
+**Inventory exception.** The inherited APK record for `sqlite-libs`
+3.55.0-r0 still describes the vendor file. The active file at
+`/usr/lib/libsqlite3.so.3.55.0` is a local build. Keep its digest,
+source, flags, [upstream dedication](https://sqlite.org/copyright.html)
+and test results with each inventory. Review SQLite advisories separately
+on every base or source update. Confirm the base symlink and optional
+features again. A vendor update could restore the affected feature.
+
+The [image check](../.github/container_check.py) requires the expected
+SQLite version, checks the compile option and module list, and requires
+an in-memory FTS5 table creation to fail with the missing-module error.
+It also checks for compiler executables on the runtime path. Run both
+passes of the [offline volume test](../release/check.sh) and review the
+full inventories before considering a candidate. Keep the original
+archives separate. An upstream fix remains preferable when available.
+
+## Original vendor image
+
 Reviewed 31 December 2026 for [REL-1](ai-planning/loopwell_community_preview.md#phase-1--resolve-release-blockers).
 
 **Owner decision.** On 31 December 2026, jwilliams99 approved the
@@ -22,7 +61,7 @@ and high or critical package findings. Each row uses an immutable image index.
 |---|---:|---:|---:|
 | [Debian Python 3.12 slim](https://github.com/jwilliams99/loopwell/blob/cefada1/Dockerfile) | 87 | 54 | 0 |
 | [Previous Chainguard Python](https://github.com/jwilliams99/loopwell/blob/ef25135/Dockerfile) | 35 | 0 | 0 |
-| [Refreshed Chainguard Python](../Dockerfile) | 35 | 0 | 0 |
+| [Refreshed Chainguard Python](https://github.com/jwilliams99/loopwell/blob/074662a/Dockerfile) | 35 | 0 | 0 |
 
 The AMD64 base had the same 35 package names and versions and passed the
 high and critical scan. Local restart evidence is for ARM64 only.

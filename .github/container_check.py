@@ -1,9 +1,29 @@
 """Exercise an isolated CI volume twice, with the application's runtime user."""
+
 import os
+import shutil
+import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 
 from artexpit import content, crypto, server, stats
+
+if not __debug__:
+    raise RuntimeError("Container checks require Python assertions")
+assert not any(shutil.which(name) for name in ("cc", "gcc", "g++", "clang"))
+with closing(sqlite3.connect(":memory:")) as db:
+    assert sqlite3.sqlite_version == "3.55.0"
+    enabled = db.execute("SELECT sqlite_compileoption_used('ENABLE_FTS5')").fetchone()
+    assert enabled == (0,), "FTS5 enabled"
+    assert ("fts5",) not in db.execute("PRAGMA module_list")
+    try:
+        db.execute("CREATE VIRTUAL TABLE temp.probe USING fts5(body)")
+    except sqlite3.OperationalError as exc:
+        assert str(exc) == "no such module: fts5", exc
+    else:
+        raise AssertionError("FTS5 unexpectedly available")
+print("SQLite", sqlite3.sqlite_version, "without FTS5")
 
 state = Path("/state")
 first = sys.argv[1] == "first"

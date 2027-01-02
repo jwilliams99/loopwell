@@ -11,7 +11,7 @@ upgrade and recover Osprey on an isolated host. Keep the existing Python
 CLI and Compose workflow. The [roadmap](../PLAN.md) reserves the wizard,
 management API, additional applications and AI generation for later releases.
 
-**All nine implementation units have merged. Distribution is blocked.**
+**The original nine units have merged. Distribution is blocked.**
 The [private rehearsal](../../release/results.md) passed. The
 [image review](../image-review.md) leaves two SQLite advisories open.
 jwilliams99 owns the follow-up by **14 January 2027**.
@@ -158,6 +158,19 @@ does not approve a release.
 | [REL-8](https://github.com/jwilliams99/loopwell/pull/37) | ✅ Complete | Review code and asset provenance, licence compatibility and notices. Adopt Apache 2.0 only after owner confirmation. Prepare versioned install notes and known limitations. | Check all distributed files and dependencies against the inventory. Record the licence decision and exclude secrets, local state and test keys. |
 | [REL-9](https://github.com/jwilliams99/loopwell/pull/38) | ✅ Complete | Produce signed AMD64 and ARM64 candidates with retained per-build SBOMs, digests and verification instructions. Document support limits. | Rebuild and compare outputs. Rescan each final image and review its SBOM before signing. Verify signatures before use and reject a changed artefact. Smoke-test both platforms offline, measure idle and normal memory on two cores and 2 GB RAM, and rehearse rollback. |
 
+## Phase 4 — verify a local replacement image
+
+**🟡 In Progress** · 2 January 2027 Australia/Sydney. Rechecked the
+[build](../../Dockerfile), [volume test](../../.github/container_check.py),
+[release workflow](../../release/README.md) and threat model against
+`f829e74`. Keep the pinned Python base and existing scanner gates.
+The simulator includes the newer optional counters. The management
+application, console, signing keys and compiler stay out of the image.
+
+| Unit | Status | Scope and acceptance | Required validation |
+|---|---|---|---|
+| [REL-10](https://github.com/jwilliams99/loopwell/pull/52) | 🔎 Under Review | Pin the build-only compiler and verified SQLite source. Remove FTS5 from the simulator image without changing stored data, the host or release permissions. | First reject the old image. Check the active library, unavailable FTS5 and absent compiler. Build and scan both Linux architectures. Repeat the unprivileged offline volume and restart checks. Record the replacement provenance and remaining distribution blockers. |
+
 ## Release decision and rollback
 
 **⏸️ On Hold** · Keep the plan open. No tag, release signing or image
@@ -166,7 +179,7 @@ SQLite fixes, complete the [upstream notice and source review](../provenance.md)
 rebuild and recheck the exact replacement, then obtain the owner's
 release decision. Revisit the v1 scanner exception by 31 March 2027.
 
-- Require all nine PRs merged with independent reviews and passing checks on
+- Require all implementation PRs merged with independent reviews and passing checks on
   their final revisions. Use a branch from current main per unit, include the
   unit ID in its branch and PR, then link the PR in its row. Add failing
   tests before behaviour changes. Run `python3 -B -m unittest discover -s tests -v`,
@@ -229,3 +242,15 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
   release decision. Neither distribution nor generation is authorised.
 - Requires re-approval. Yes. Re-approved by jwilliams99 on
   2026-12-31 17:58 Australia/Sydney.
+
+### 2027-01-02 14:29 Australia/Sydney · REL-10
+
+- Recorded by Codex. The refreshed vendor image still enables FTS5.
+  Add a pinned compiler stage and verified upstream SQLite source to
+  remove the affected feature for local testing.
+- Impact and remedy. Review and maintain the replacement separately from
+  base package metadata. Compile offline after fetching pinned inputs.
+  Recheck the existing threat model, scans and inventory on both platforms.
+  Retain the original candidate separately for recovery.
+- Requires re-approval. Yes. Approved by jwilliams99 for local build and
+  testing only on 2 January 2027. No release or distribution approval.

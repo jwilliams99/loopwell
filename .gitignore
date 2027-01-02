@@ -18,3 +18,7 @@ activity.bin
 .activity-*
 seed.key
 secrets/
+console/node_modules/
+management/static/
+console/dist/
+console/*.tsbuildinfo

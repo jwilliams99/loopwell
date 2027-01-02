@@ -6,3 +6,4 @@
 /docker-compose*.yml @jwilliams99
 /requirements.txt @jwilliams99
 /release/ @jwilliams99
+/console/ @jwilliams99

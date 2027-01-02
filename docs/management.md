@@ -2,8 +2,7 @@
 
 The v0.2 runtime checks storage and TLS offline. The separate
 [management API](#management-api) command starts a loopback HTTPS
-listener. Neither command changes the trust store. The packaged browser
-console is the next step.
+listener. Neither command changes the trust store. The [browser console](#browser-setup) uses this same origin.
 The simulation and [optional counters](../README.md#optional-local-activity-counters)
 can run independently.
 
@@ -102,6 +101,48 @@ The operator owns their authenticator and recovery codes. Re-enrol at
 least annually and after suspected exposure. On compromise, revoke
 sessions, change the password, replace factors and review the audit
 history. Never send a real password to the simulated Osprey login.
+
+## Browser setup
+
+Build from a trusted checkout with Node 24 or 26 and npm on a build
+machine. Use a clean tree. Vite replaces the generated directory
+`management/static/`. Keep this directory read-only for the service.
+Node, the npm cache and the build tools stay on the build machine.
+
+```sh
+cd console
+node tests/locks.mjs
+npm ci --ignore-scripts --no-fund
+npm run check
+```
+
+From the repository root, `make console-check` repeats installation,
+checks formatting, types, tests, build and dependency audit, runs a
+desktop and phone flow in headless Chrome, generates a CycloneDX
+inventory in `console/dist/` and checks duplication. Set `CHROME` to
+the executable path if needed. The test uses a disposable server and
+pins its certificate in a test transport. It does not change or verify
+the browser's own certificate store. The simulated second origin is
+a local test fixture.
+
+1. Verify the [public TLS certificate](#local-trust-and-secrets) and
+   establish trust for that certificate in a dedicated local client
+   profile. Stop if the client cannot verify it.
+2. Start the [API](#management-api). Open its exact HTTPS origin and
+   choose **Set up or join**. Use a fresh [terminal code](#operator-access)
+   or an invitation and the assigned name.
+3. Choose a unique password. Add the displayed key to a compatible
+   authenticator with SHA-256, six digits and a 30-second period.
+   Complete verification within ten minutes. Store all eight recovery
+   codes offline. A new sign-in requires a fresh authenticator code.
+4. Administrators can check the installation ports and download a
+   non-secret JSON file. Use it with the [setup command](../README.md)
+   for a new installation. A preview validates values only. The host
+   command checks port availability, the key and the destination.
+5. Sign out before closing the tab. Reloading drops the in-memory
+   token without revoking the server session. With a lost factor,
+   choose **Recover access** and enter the password and an unused
+   recovery code. Interrupted setup needs a fresh code.
 
 ## Management API
 

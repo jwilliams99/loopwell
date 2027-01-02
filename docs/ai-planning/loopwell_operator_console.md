@@ -126,7 +126,8 @@ nor write a synthetic private directory owned by UID 65531.
 
 ## Phase 2 — management access
 
-**🟡 In Progress** · Started 2027-01-02 12:23 Australia/Sydney.
+**🟢 Complete** · Started 2027-01-02 12:23 Australia/Sydney.
+Completed 2027-01-02 12:39 Australia/Sydney.
 Rechecked the gates at `ff8a17b`. Use the management store, local TLS
 context and audited PyCA dependency. The fictional account and session
 code remains outside the operator trust boundary.
@@ -135,18 +136,26 @@ OPS-4 passed 194 local tests and ten hosted jobs. Two independent reviewers
 verified the revised session and audit boundaries. A voluntary factor change
 must finish in its originating fresh session.
 
+OPS-5 passed 207 local tests, independent HTTP and security reviews and
+ten hosted jobs. Real TLS tests exercised role boundaries and refusal
+of untrusted connections. Hosted Python coverage reached 93%.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [OPS-4](https://github.com/jwilliams99/loopwell/pull/44) | ✅ Complete | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
-| [OPS-5](https://github.com/jwilliams99/loopwell/pull/45) | 🔎 Under Review | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
+| [OPS-5](https://github.com/jwilliams99/loopwell/pull/45) | ✅ Complete | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
 
 ## Phase 3 — browser console and rehearsal
 
-**🔵 Not Started**
+**🟡 In Progress** · Started 2027-01-02 12:39 Australia/Sydney.
+Rechecked the gates at `edcf957`. The operator approved a light,
+high-contrast, deep blue console with guided setup and monitoring first.
+Use the existing HTTPS origin, access policy and snapshot contract.
+The first browser bundle needs its own locked build and browser checks.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| OPS-6 | ⛔ Blocked by OPS-5 | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
+| [OPS-6](https://github.com/jwilliams99/loopwell/pull/46) | 🔎 Under Review | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
 | OPS-7 | ⛔ Blocked by OPS-6 | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
 | OPS-8 | ⛔ Blocked by OPS-7 | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
 

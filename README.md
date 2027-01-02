@@ -67,7 +67,7 @@ on the offline machine. For example, use
 `openssl pkey -pubin -in operator-pub.pem -outform DER | openssl dgst -sha256`.
 Repeat the preview command with `--apply` followed by the verified 64 hex
 digits. Setup checks both ports again, writes the files and exits.
-Port checks do not reserve sockets. The console address is for a later unit.
+Port checks do not reserve sockets. Use the console address only for management HTTPS.
 
 An optional `--config FILE` accepts a JSON object such as
 `{"version":1,"simulator_port":18010,"console_port":18011}`. Only
@@ -92,12 +92,16 @@ Choose one runtime. Keep the generated directory in place. Never execute
 an environment file as shell code. Existing installations can continue
 using the commands below.
 
-## Offline management checks
+## Local operator console
 
 [Prepare the separate management runtime](docs/management.md) under its
 own account. Its launch command checks the private SQLite store and local
 TLS identity offline. The [operator access service](docs/management.md#operator-access)
 supports MFA, recovery and roles through an opt-in [loopback HTTPS API](docs/management.md#management-api).
+
+[Build the console](docs/management.md#browser-setup) before starting
+the API. Use a dedicated browser profile with verified certificate trust.
+Operator accounts are separate from the fictional Osprey login.
 
 ## Optional local activity counters
 
@@ -258,6 +262,10 @@ unused code, complexity or dependency audit findings. Semgrep errors block
 the workflow. The limits are ten for cyclomatic complexity in both Radon
 and Ruff, 50 statements, five parameters and 1,000 lines per Python file.
 The optional local hook blocks on secrets, lint, format and types.
+For the [operator console](docs/management.md#browser-setup), install the
+locked Node dependencies first. ESLint enforces the same four budgets
+for JavaScript and TypeScript. Both duplication scans use a 50-token
+minimum and a 5% limit.
 
 Run `make tests` to reject skipped tests and empty suites. CI checks
 coverage of `artexpit`, `management`, `tools` and the release scripts on

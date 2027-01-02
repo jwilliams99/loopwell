@@ -9,3 +9,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: "/console"
+    schedule:
+      interval: daily

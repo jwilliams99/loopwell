@@ -1,3 +1,6 @@
 #!/bin/sh
 make secrets || exit 1
-exec make -k lint format types
+make -k lint format types || exit 1
+if git diff --cached --name-only -- console | grep -q .; then
+    cd console && npm run lint
+fi

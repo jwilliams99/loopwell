@@ -1,0 +1,11 @@
+# Optional overlay. Only the dedicated counter directory is shared.
+services:
+  artexpit:
+    environment:
+      ARTEXPIT_ACTIVITY_DIR: /activity
+    volumes:
+      - type: bind
+        source: ${ARTEXPIT_ACTIVITY_DIR:?Set a dedicated host directory for activity}
+        target: /activity
+        bind:
+          create_host_path: false

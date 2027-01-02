@@ -92,6 +92,34 @@ Choose one runtime. Keep the generated directory in place. Never execute
 an environment file as shell code. Existing installations can continue
 using the commands below.
 
+## Optional local activity counters
+
+Live monitoring is off by default. To enable it, create a dedicated empty
+directory outside the state and key directories. Use its absolute path
+without symlinks. For Python set `ARTEXPIT_ACTIVITY_DIR` in the service
+environment. For Compose set the same variable to the **host** directory
+and include the overlay on each invocation.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.activity.yml config
+```
+
+Keep key and state paths outside that directory, including on the host.
+Do not mount the same storage through separate aliases.
+Check that only the intended directory is mounted at `/activity` before
+using `up`. The simulator must own and be able to write that directory
+(UID 65532 for Compose). Restrict directory access to the writer and
+a dedicated reader group. Use a setgid directory with mode 2750 on Linux
+and make the group mount read-only for the reader. Snapshot files use
+mode 0640. Never share simulator state, record volumes or keys with a
+reader. Omit the overlay and unset the variable to disable publication.
+
+Every five seconds the simulator replaces `activity.bin` with aggregate
+counts from successfully sealed HTTP requests. It exposes no HTTP route
+for counters. The [snapshot contract](docs/design.md#local-activity-snapshot)
+describes freshness, restart gaps and failure handling. No dashboard is
+required to run the simulator.
+
 ## Run
 
 Use a fresh Python 3.12+ virtual environment. Install the same wheels on

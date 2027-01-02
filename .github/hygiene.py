@@ -9,7 +9,9 @@ declared = set(re.findall(r"^(\w+)=", Path(".env.example").read_text(), re.M))
 used = set()
 for path in Path("artexpit").glob("*.py"):
     used.update(re.findall(r'(?:env|os.environ.get)\("([A-Z_]+)"', path.read_text()))
-compose = set(re.findall(r"\$\{(\w+)", Path("docker-compose.yml").read_text()))
+compose = set()
+for template in ("docker-compose.yml", "docker-compose.activity.yml"):
+    compose.update(re.findall(r"\$\{(\w+)", Path(template).read_text()))
 expected = used | compose
 errors = []
 # One reviewed v1 read-only finding. Require re-review even if the rule persists.

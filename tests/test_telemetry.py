@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from artexpit import crypto, nginx, server, stats
+from artexpit import activity, crypto, nginx, server, stats
 from tools import summary, verify
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,6 +95,32 @@ class TestTelemetry(unittest.TestCase):
         server.TarpitHandler(connection, (PEER, 1234), None)
         self.response_headers, _, data = connection.output.partition(b"\r\n\r\n")
         return data
+
+    def test_activity_counts_only_sealed_requests(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        shared = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        counters = activity.Counters()
+        server.TarpitHandler.cfg["counters"] = counters
+        with ThreadPoolExecutor(4) as pool:
+            list(pool.map(self.request, ["/activity.bin", "/health"] * 5))
+        events, _ = self.report()
+        self.assertEqual(sorted(e["status"] for e in events), [200] * 5 + [404] * 5)
+        with (
+            patch.object(self.recorder, "_append", side_effect=OSError("full")),
+            redirect_stderr(io.StringIO()),
+        ):
+            self.request("/health")
+        counters.publish(shared, self.recorder)
+        result = activity.read(shared)
+        self.assertFalse(result.recording)
+        self.assertEqual(
+            tuple(map(sum, zip(*result.rows))),
+            (0, 5, 0, 5, 0, sum(e["bytes"] for e in events)),
+        )
+        raw = (shared / "activity.bin").read_bytes()
+        for value in (PEER, "/health", "activity.bin", "http-request"):
+            self.assertNotIn(value.encode(), raw)
 
     def test_enospc_suspends_http_and_resumes_only_after_acknowledgement(self):
         self.request("/health")

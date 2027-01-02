@@ -98,7 +98,8 @@ Record skipped tests and blockers. No phase finishes with missing evidence.
 
 ## Phase 1 — guided installation and safe monitoring
 
-**🟡 In Progress** · Started 2026-12-31 17:58 Australia/Sydney.
+**🟢 Complete** · Started 2026-12-31 17:58 Australia/Sydney.
+Completed 2027-01-02 12:23 Australia/Sydney.
 Rechecked the gates against `1bf46c0`. The simulator settings, public key
 reader, Compose file and image boundaries are unchanged from the review.
 
@@ -112,19 +113,27 @@ The isolated Python server reported a success and a missing route within
 5.1 seconds. A failed bind preserved the previous snapshot. The Compose
 overlay rendered the dedicated mount.
 
+OPS-3 passed 177 local tests, two independent reviews and all ten hosted
+jobs. An offline TLS handshake and migration rehearsal passed. The isolated
+simulator image omitted management code. Its UID 65532 could neither list
+nor write a synthetic private directory owned by UID 65531.
+
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
 | [OPS-1](https://github.com/jwilliams99/loopwell/pull/41) | ✅ Complete | Add a versioned, non-secret configuration and a shared validator for wizard and CLI. Offer a dry run and an explicit local apply. Preserve existing state, refuse unsupported settings and avoid shell interpolation. | Test valid defaults, unknown versions, invalid keys, unsafe paths, port collisions, partial writes and repeat runs. Check standalone and Compose output against existing settings. |
 | [OPS-2](https://github.com/jwilliams99/loopwell/pull/42) | ✅ Complete | Add optional aggregate publication and a strict reader. Keep a rolling hour of minute counts by HTTP status class, total bytes, recording health and update time. Refresh within ten seconds. Mark data stale after thirty seconds. | Check concurrent counts against synthetic sealed events, idle heartbeats, restart gaps, clock skew and failed recording. Test malformed files, symlinks, a full disk and disabled mode. Assert no visitor fields or new public route. |
-| [OPS-3](https://github.com/jwilliams99/loopwell/pull/43) | 🔎 Under Review | Prepare the isolated management runtime, trusted local HTTPS setup and launch command. Add a separate SQLite store with ordered migrations, bounded audit history and private secret loading. Keep network access disabled until OPS-5. Extend CI, coverage and ownership checks to new paths. | Exercise clean, populated, repeated and interrupted migrations, rollback and restoration in CI. Check missing or weak secrets, refused non-local binds, permissions, cross-process isolation and absence of management files in the simulator image. |
+| [OPS-3](https://github.com/jwilliams99/loopwell/pull/43) | ✅ Complete | Prepare the isolated management runtime, trusted local HTTPS setup and launch command. Add a separate SQLite store with ordered migrations, bounded audit history and private secret loading. Keep network access disabled until OPS-5. Extend CI, coverage and ownership checks to new paths. | Exercise clean, populated, repeated and interrupted migrations, rollback and restoration in CI. Check missing or weak secrets, refused non-local binds, permissions, cross-process isolation and absence of management files in the simulator image. |
 
 ## Phase 2 — management access
 
-**🔵 Not Started**
+**🟡 In Progress** · Started 2027-01-02 12:23 Australia/Sydney.
+Rechecked the gates at `ff8a17b`. Use the management store, local TLS
+context and audited PyCA dependency. The fictional account and session
+code remains outside the operator trust boundary.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| OPS-4 | ⛔ Blocked by OPS-3 | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
+| [OPS-4](https://github.com/jwilliams99/loopwell/pull/44) | 🔎 Under Review | Implement bootstrap, local invitations, password plus TOTP enrolment and sign-in, one-time recovery, role policy, administrative audit and session revocation in one service shared by CLI and API. | Test simultaneous claims, replay, expiry, throttling, enumeration resistance, lockout recovery, last-administrator races, revocation after restart and all role and account boundaries. Check logs and backups for exposed secrets. |
 | OPS-5 | ⛔ Blocked by OPS-4 | Expose a versioned loopback API for setup, sign-in, account management, audit and aggregates. Serve only packaged local assets. Enforce the threat model before opening the listener. Document the API and CLI contracts. | Exercise HTTPS trust and refusal, host and origin checks, CSRF, request limits, invalid payloads and session expiry. Test every role on every endpoint, unauthenticated and forbidden responses, cross-account leakage and simulator credential rejection. |
 
 ## Phase 3 — browser console and rehearsal

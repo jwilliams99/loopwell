@@ -8,7 +8,29 @@ from pathlib import Path
 
 LIMIT = 10000
 RETENTION = 30 * 86400
-EVENTS = {"initialised", "startup"}
+EVENTS = {
+    "initialised",
+    "startup",
+    "bootstrap",
+    "enrol",
+    "confirm",
+    "recover",
+    "login",
+    "logout",
+    "invite",
+    "role",
+    "disable",
+    "factor",
+    "password",
+    "revoke",
+    "me",
+    "sessions",
+    "accounts",
+    "user_sessions",
+    "current",
+    "trends",
+    "audit",
+}
 
 # Schema 1 is the minimum recoverable store. Dropping it would erase audit history.
 MIGRATIONS = (
@@ -25,6 +47,49 @@ MIGRATIONS = (
         (),
     ),
     (("CREATE INDEX audit_age ON audit(at)",), ("DROP INDEX audit_age",)),
+    (
+        (
+            """CREATE TABLE operators (
+                id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL, role TEXT NOT NULL,
+                password TEXT NOT NULL, seed BLOB NOT NULL, step INTEGER NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))
+            )""",
+            """CREATE TABLE grants (
+                digest BLOB PRIMARY KEY, issuer INTEGER REFERENCES operators(id),
+                name TEXT NOT NULL, role TEXT NOT NULL, expires INTEGER NOT NULL
+            )""",
+            """CREATE TABLE claims (
+                digest BLOB PRIMARY KEY, issuer INTEGER REFERENCES operators(id),
+                name TEXT UNIQUE NOT NULL, role TEXT NOT NULL, password TEXT NOT NULL,
+                seed BLOB NOT NULL, expires INTEGER NOT NULL,
+                replacing INTEGER REFERENCES operators(id),
+                kind TEXT NOT NULL CHECK(kind IN ('enrol','recover','factor')),
+                origin BLOB REFERENCES sessions(digest) ON DELETE CASCADE,
+                CHECK((kind='factor') = (origin IS NOT NULL)),
+                CHECK((kind='enrol') = (replacing IS NULL))
+            )""",
+            """CREATE TABLE recovery (
+                account INTEGER NOT NULL REFERENCES operators(id), digest BLOB UNIQUE NOT NULL
+            )""",
+            """CREATE TABLE sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, digest BLOB UNIQUE NOT NULL,
+                epoch BLOB NOT NULL,
+                account INTEGER NOT NULL REFERENCES operators(id), issued INTEGER NOT NULL, seen INTEGER NOT NULL
+            )""",
+            "CREATE TABLE failures (at INTEGER NOT NULL)",
+        ),
+        tuple(
+            "DROP TABLE " + name
+            for name in (
+                "failures",
+                "claims",
+                "sessions",
+                "recovery",
+                "grants",
+                "operators",
+            )
+        ),
+    ),
 )
 
 
@@ -38,6 +103,14 @@ def _validate(db, version):
                 reference.execute(statement)
         if reference.execute(query).fetchall() != db.execute(query).fetchall():
             raise ValueError("unexpected management schema")
+
+
+def _guard_downgrade(db):
+    counts = db.execute(
+        "SELECT EXISTS(SELECT 1 FROM operators UNION ALL SELECT 1 FROM grants UNION ALL SELECT 1 FROM claims UNION ALL SELECT 1 FROM failures)"
+    ).fetchone()
+    if counts[0]:
+        raise ValueError("restore a matched backup to roll back access data")
 
 
 def _apply(db, current, target):
@@ -111,6 +184,8 @@ class Store:
                 "SELECT key_id FROM installation WHERE id=1"
             ).fetchone() != (self.key_id,):
                 raise ValueError("restore the matching secret")
+            if current >= 3 and target < 3:
+                _guard_downgrade(db)
             _apply(db, current, target)
             if fresh:
                 db.execute("INSERT INTO installation VALUES(1,?)", (self.key_id,))

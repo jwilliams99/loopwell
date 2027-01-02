@@ -10,6 +10,7 @@ LIMIT = 10000
 RETENTION = 30 * 86400
 EVENTS = {
     "initialised",
+    "reconciled",
     "startup",
     "bootstrap",
     "enrol",
@@ -193,6 +194,18 @@ class Store:
                 db.execute("INSERT INTO installation VALUES(1,?)", (self.key_id,))
                 audit(db, "initialised")
             _validate(db, target)
+
+    def invalidate_restored_access(self):
+        with self.transaction(write=True) as db:
+            if not db.execute(
+                "SELECT 1 FROM operators WHERE enabled=1 AND role='admin'"
+            ).fetchone():
+                raise ValueError("current administrator required")
+            db.execute("DELETE FROM claims")
+            db.execute("DELETE FROM grants")
+            db.execute("DELETE FROM sessions")
+            db.execute("DELETE FROM recovery")
+            audit(db, "reconciled")
 
     def record(self, action, actor=None, target=None, allowed=True):
         with self.transaction(write=True) as db:

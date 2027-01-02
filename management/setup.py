@@ -161,7 +161,7 @@ def main(argv=None):
         print(f"Directory   {dest}\nPublic key  SHA256 {digest}")
         print(f"Simulator   http://{_LOOPBACK}:{settings['simulator_port']}")
         print(
-            f"Console     https://{_LOOPBACK}:{settings['console_port']} (planned)",
+            f"Console     https://{_LOOPBACK}:{settings['console_port']}",
             flush=True,
         )
         if args.apply is None:

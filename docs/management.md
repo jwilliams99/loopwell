@@ -226,6 +226,40 @@ requests to 180 per minute and each connection to ten seconds.
 Only the packaged index and allowlisted JS and CSS assets use GET.
 No cross-origin access or remote assets are permitted.
 
+## Restore operator access
+
+Keep the API stopped. Before a planned change, take a complete cold
+backup, including secrets stored separately. For the access checkpoint,
+require a cleanly closed database with no sidecars. Record the SHA-256
+of `operator.sqlite3` independently with its installation, time and
+last verified access changes. Invalidate the checkpoint after further
+changes. A digest from the backup itself cannot establish freshness.
+
+Quarantine any older backup for investigation. Reconcile with the latest
+trusted records of accounts, enabled flags, roles and enrolled factors.
+Require a complete current database and matching secrets in a new,
+private working copy. Without them keep management closed. Never remove
+sidecars to make an incomplete copy pass. Supply the independently
+trusted current digest.
+
+```sh
+python3 -B -m management.runtime reconcile --directory "$working_copy" \
+  --current-sha256 "$trusted_current_digest"
+```
+
+The command refuses a digest mismatch, sidecars or a missing active
+administrator. It verifies the private store and TLS material, then
+invalidates sessions, unfinished claims, invitations and recovery codes
+in one transaction. It records the reconciliation. A historical database
+alone cannot recover subsequent revocations. Normal startup cannot
+detect a deliberate rollback by the host. Restrict launch access and
+never point the API at an unverified restore.
+
+After success verify the correct roles, disabled accounts and factors on
+the isolated copy. Re-enrol authenticators to issue fresh recovery codes,
+reissue authorised invitations and take a new cold checkpoint. Preserve
+separate historical evidence. If any check fails, keep access closed.
+
 ## Storage and recovery
 
 [Ordered migrations](../management/storage.py) run transactionally at

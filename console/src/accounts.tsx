@@ -324,6 +324,7 @@ const actions: Record<string, string> = {
   disable: "Account disablement",
   accounts: "Operator list",
   initialised: "Initial setup",
+  reconciled: "Access restored",
   sessions: "Personal sessions",
   me: "Account details",
   current: "Activity totals",

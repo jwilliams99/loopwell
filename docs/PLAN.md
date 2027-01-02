@@ -78,7 +78,7 @@ task. The pilot did not measure recognition or the usefulness of the intelligenc
   Target one isolated container per organisation by default. Separate the
   management plane, simulation and trusted analysis. Use SQLite first.
   Revisit PostgreSQL when measured demand warrants it.
-- **Operator experience.** Plan a Python API serving a packaged React,
+- **Operator experience.** Use the local Python API serving a packaged React,
   TypeScript and Vite console. Support a wizard, CLI and versioned configuration.
   Administrators, analysts and read-only users get distinct access.
   Include recovery and administrative audit history.

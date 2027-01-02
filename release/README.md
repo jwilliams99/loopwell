@@ -1,5 +1,7 @@
 # Local v0.1 candidate workflow
 
+For v0.2 see the [separate operator workflow](operator.md).
+
 See the [local rehearsal results](results.md). Keep both images private. A rehearsal signature identifies the files
 tested with a particular key. It conveys no release approval or assurance
 that a dependency is safe. The [image findings](../docs/image-review.md)

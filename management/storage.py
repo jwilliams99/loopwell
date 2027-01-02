@@ -29,6 +29,8 @@ EVENTS = {
     "user_sessions",
     "current",
     "trends",
+    "settings",
+    "preview",
     "audit",
 }
 

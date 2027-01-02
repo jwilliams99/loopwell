@@ -34,7 +34,7 @@ def validate(settings: object) -> dict[str, int]:
     return result
 
 
-def _unique(items):
+def unique_fields(items):
     if len(items) != len(dict(items)):
         raise ValueError("duplicate field")
     return dict(items)
@@ -52,11 +52,11 @@ def _read(path: Path) -> bytes:
         return data
 
 
-def _settings(path):
+def settings_from(path):
     if path is None:
         return validate({"version": 1})
     try:
-        data = json.loads(_read(path).decode(), object_pairs_hook=_unique)
+        data = json.loads(_read(path).decode(), object_pairs_hook=unique_fields)
     except (OSError, ValueError, RecursionError) as exc:
         raise ValueError("cannot read configuration") from exc
     return validate(data)
@@ -154,7 +154,7 @@ def main(argv=None):
     parser.add_argument("--apply", metavar="SHA256")
     args = parser.parse_args(argv)
     try:
-        settings = _settings(args.config)
+        settings = settings_from(args.config)
         public, digest = _public(args.public_key)
         dest = _directory(args.directory)
         _check_ports(settings)

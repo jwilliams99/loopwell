@@ -5,9 +5,19 @@ import re
 ROLES = ("admin", "analyst", "viewer")
 PUBLIC = {"login", "enrol", "confirm", "recover"}
 PERSONAL = {"me", "current", "sessions", "logout", "password", "factor", "revoke"}
-ADMIN = {"user_sessions", "invite", "accounts", "role", "disable", "audit"}
+ADMIN = {
+    "settings",
+    "preview",
+    "user_sessions",
+    "invite",
+    "accounts",
+    "role",
+    "disable",
+    "audit",
+}
 FRESH = {"invite", "role", "disable", "password", "factor", "revoke"}
 FIELDS = {
+    "preview": {"config"},
     "login": {"name", "password", "otp"},
     "enrol": {"name", "password", "code"},
     "confirm": {"ticket", "otp"},
@@ -50,6 +60,8 @@ def permissions(role):
 
 
 def _valid(key, value):
+    if key == "config":
+        return isinstance(value, dict)
     if key in ("account", "session"):
         return type(value) is int and 0 < value < 2**53
     if not isinstance(value, str) or not 1 <= len(value) <= 256:

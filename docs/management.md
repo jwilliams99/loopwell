@@ -1,8 +1,9 @@
 # Local management runtime
 
-The v0.2 runtime checks storage and TLS offline. It opens no port and
-changes no trust store. The operator access service is available to local
-Python callers. HTTP sign-in and the browser console are still pending.
+The v0.2 runtime checks storage and TLS offline. The separate
+[management API](#management-api) command starts a loopback HTTPS
+listener. Neither command changes the trust store. The packaged browser
+console is the next step.
 The simulation and [optional counters](../README.md#optional-local-activity-counters)
 can run independently.
 
@@ -69,7 +70,7 @@ unfinished first sign-up. Once an operator exists, issuance is closed.
 The [access service](../management/access.py) accepts a fixed set of
 actions. Run one service instance per store. The CLI issues the initial
 grant only. The following describes the service contract for local
-clients and the planned management API.
+clients and the management API.
 
 - Exchange a setup or invitation code for a one-time ticket and enrolment
   seed. Choose a pseudonym of 3–48 lower-case ASCII letters, digits,
@@ -101,6 +102,54 @@ The operator owns their authenticator and recovery codes. Re-enrol at
 least annually and after suspected exposure. On compromise, revoke
 sessions, change the password, replace factors and review the audit
 history. Never send a real password to the simulated Osprey login.
+
+## Management API
+
+Run one API process under the management account. Give it a trusted
+copy of the non-secret `loopwell.json` from setup named `console-settings.json`
+and, optionally, the dedicated read-only counter mount. Never mount the simulator directory.
+Use only a local isolated test host. The server uses Python’s
+[HTTP handlers](https://docs.python.org/3/library/http.server.html) for
+local testing. Do not expose the service through a proxy or public interface.
+
+```sh
+python3 -B -m management.api --directory "$HOME/loopwell-management" \
+  --config "$HOME/console-settings.json" --activity-directory "$HOME/activity"
+```
+
+Omitting `--config` selects the default console port 18011. Without
+`--activity-directory` the API reports missing data. Stop with Ctrl+C.
+Pin the verified `local.pem` certificate in the client. Use the exact
+origin printed on startup. Send one HTTP/1.1 POST to `/api/v1/ACTION`
+with a UTF-8 JSON object (up to 16 KiB), `Content-Type: application/json`,
+`X-Loopwell: 1` and the exact `Origin`. Use an empty object for actions
+without fields. Omit cookies. Use `Authorization: Bearer TOKEN` for
+authenticated requests. Keep tokens in memory. Never put credentials
+in a shell command, URL or persistent browser storage.
+
+| Action | Fields | Result and access |
+|---|---|---|
+| `enrol` | name, password, code | Exchange setup or invitation code for ticket and seed. |
+| `confirm` | ticket, otp | Verify a fresh authenticator code. Returns token and recovery codes. Include the originating bearer for voluntary changes. |
+| `login` | name, password, otp | Return a new token after both factors pass. |
+| `recover` | name, password, code | Exchange one recovery code for a new ticket and seed. |
+| `me`, `sessions`, `logout` | None | View own permissions or session references, or revoke the current token. |
+| `password`, `factor` | password for password changes, none for factor changes | Replace own password or begin re-enrolment. Requires fresh authentication. |
+| `current`, `trends` | None | Current rolling totals for all roles. Minute rows only for analysts and administrators. Missing and invalid feeds have no counts. Stale data carries its original update time. |
+| `settings`, `preview` | None for settings, config object for preview | Administrator reads the local settings or validates changes. Apply locally with the host launcher. |
+| `accounts`, `audit` | None | Administrators list operators or recent audit entries. |
+| `user_sessions` | account | Administrators list a specific operator’s session references. |
+| `invite`, `role`, `disable` | name and role, account and role, or account | Fresh administrator session required. Roles are admin, analyst and viewer. |
+| `revoke` | session | Fresh authentication required. Revoke a numeric session reference. Only administrators can revoke another operator’s session. |
+
+Responses use 200 for success, 400 for invalid fields, 401 for an absent
+or expired session, 403 for denied access, 404 for unsupported paths,
+405 for unsupported methods, 413 for excessive bodies, 415 for other
+content types, 429 for throttling and 503 for unavailable storage.
+Errors contain no submitted data. The API limits connections to eight,
+requests to 180 per minute and each connection to ten seconds.
+Only the packaged index and allowlisted JS and CSS assets use GET.
+No cross-origin access or remote assets are permitted.
 
 ## Storage and recovery
 

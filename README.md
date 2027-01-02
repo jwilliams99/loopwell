@@ -97,7 +97,7 @@ using the commands below.
 [Prepare the separate management runtime](docs/management.md) under its
 own account. Its launch command checks the private SQLite store and local
 TLS identity offline. The [operator access service](docs/management.md#operator-access)
-supports MFA, recovery and roles. HTTP sign-in is still pending.
+supports MFA, recovery and roles through an opt-in [loopback HTTPS API](docs/management.md#management-api).
 
 ## Optional local activity counters
 

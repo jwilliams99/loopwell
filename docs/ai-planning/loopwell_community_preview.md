@@ -268,7 +268,7 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
 - Impact. Loopwell only. Permit offline generation, isolated simulator
   selection and an administrator preview. Preserve the default runtime,
   operator boundaries and the separate release decision.
-- Remedy. Follow the [generation plan](loopwell_business_generation.md), keep candidates private
+- Remedy. Follow the [generation plan](complete/loopwell_business_generation.md), keep candidates private
   and repeat the release checks against any future candidate.
 - Requires re-approval. Yes. Re-approved by jwilliams99 on
   2027-01-02 14:59 Australia/Sydney. Wizard brief confirmed on

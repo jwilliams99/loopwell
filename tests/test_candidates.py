@@ -102,6 +102,25 @@ class Candidates(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "empty"):
                 probe.main()
 
+    def test_operator_bundle_requires_its_own_signed_inventory(self):
+        with self.assertRaises(ValueError):
+            verify.check(self.folder, self.public, self.revision, console=True)
+        for name in verify.CONSOLE[1:]:
+            (self.folder / name).write_bytes(name.encode())
+        manifest = verify.inventory(self.folder, console=True)
+        (self.folder / "SHA256SUMS").write_bytes(manifest)
+        (self.folder / "SHA256SUMS.sig").write_bytes(self.key.sign(manifest))
+        verify.check(self.folder, self.public, self.revision, console=True)
+        with self.assertRaises(ValueError):
+            verify.check(self.folder, self.public, self.revision)
+        for name in verify.CONSOLE[1:]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                (self.folder / name).write_bytes(b"changed")
+                try:
+                    verify.check(self.folder, self.public, self.revision, console=True)
+                finally:
+                    (self.folder / name).write_bytes(name.encode())
+
     def test_requires_trusted_key_and_revision(self):
         verify.check(self.folder, self.public, self.revision)
         with self.assertRaises(InvalidSignature):

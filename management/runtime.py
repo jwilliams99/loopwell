@@ -2,6 +2,7 @@
 
 import argparse
 import datetime as dt
+import hashlib
 import ipaddress
 import os
 import secrets
@@ -176,16 +177,39 @@ def prepare(home: Path) -> Runtime:
     return Runtime(store, tls, secret)
 
 
+def reconcile(home: Path, current_digest: str) -> Runtime:
+    """Use only a stopped, private copy matching independently trusted current evidence."""
+    _location(home)
+    _private(home, directory=True)
+    path = home / "operator.sqlite3"
+    _private(path)
+    if any(home.glob("operator.sqlite3-*")):
+        raise ValueError("expected a complete cold backup")
+    with path.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != current_digest:
+            raise ValueError("current access evidence required")
+    ready = prepare(home)
+    ready.store.invalidate_restored_access()
+    return ready
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("init", "launch"))
+    parser.add_argument("action", choices=("init", "launch", "reconcile"))
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--host", choices=(HOST,), default=HOST)
+    parser.add_argument("--current-sha256", metavar="SHA256")
     args = parser.parse_args(argv)
+    if (args.action == "reconcile") != (args.current_sha256 is not None):
+        parser.error("supply --current-sha256 only and always for reconcile")
     try:
         if args.action == "init":
             initialise(args.directory)
-        ready = prepare(args.directory)
+        ready = (
+            reconcile(args.directory, args.current_sha256)
+            if args.action == "reconcile"
+            else prepare(args.directory)
+        )
         if args.action == "launch":
             ready.store.record("startup")
         cert = x509.load_pem_x509_certificate(

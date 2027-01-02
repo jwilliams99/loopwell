@@ -2,6 +2,7 @@
 
 import base64
 import contextlib
+import hashlib
 import io
 import json
 import secrets
@@ -310,6 +311,83 @@ class Access(unittest.TestCase):
         self.assertIn("codes", self.finish(pending, token))
         with self.assertRaises(access.Unauthenticated):
             self.call("me", token)
+
+    def test_restore_requires_current_authority_and_keeps_revocations(self):
+        owner, old_seed = self.owner()
+        disabled, disabled_seed = self.invite(owner, "viewer", "disabled")
+        analyst, analyst_seed = self.invite(owner, "analyst", "former")
+        historical = self.home.parent / "historical"
+        shutil.copytree(self.home, historical)
+        token = owner["token"]
+        self.call("disable", token, account=2)
+        self.call("role", token, account=3, role="viewer")
+        change = self.call("factor", token)
+        replacement = self.finish(change, token)
+        grant = self.call("invite", replacement["token"], name="other", role="viewer")
+        current = self.home.parent / "current"
+        shutil.copytree(self.home, current)
+        digest = hashlib.sha256(
+            (self.home / "operator.sqlite3").read_bytes()
+        ).hexdigest()
+        with self.assertRaises(ValueError):
+            runtime.reconcile(historical, digest)
+        with self.assertRaises(ValueError):
+            runtime.reconcile(current, "")
+        sidecar = current / "operator.sqlite3-wal"
+        sidecar.touch(mode=0o600)
+        with self.assertRaises(ValueError):
+            runtime.reconcile(current, digest)
+        sidecar.unlink()
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            runtime.main(["reconcile", "--directory", str(current)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            runtime.main(
+                ["reconcile", "--directory", str(current), "--current-sha256", digest]
+            )
+        self.service = access.Service(runtime.prepare(current))
+        self.clock.return_value += 60
+        for account in (owner, disabled, analyst, replacement):
+            with self.assertRaises(access.Unauthenticated):
+                self.call("me", account["token"])
+        self.assert_reconciled(
+            (old_seed, disabled_seed, analyst_seed), change, grant, replacement
+        )
+
+    def assert_reconciled(self, seeds, change, grant, replacement):
+        old_seed, disabled_seed, analyst_seed = seeds
+
+        def login(name, seed):
+            return self.call(
+                "login", name=name, password=self.password, otp=self.otp(seed)
+            )["token"]
+
+        with self.assertRaises(access.Denied):
+            self.begin("other", grant["code"])
+        with self.assertRaises(access.Denied):
+            self.call(
+                "recover",
+                name="owner",
+                password=self.password,
+                code=replacement["codes"][0],
+            )
+        for name, seed in (("disabled", disabled_seed), ("owner", old_seed)):
+            with self.assertRaises(access.Denied):
+                login(name, seed)
+        viewer = login("former", analyst_seed)
+        with self.assertRaises(access.Denied):
+            self.call("trends", viewer)
+        self.assertEqual(
+            self.call("me", login("owner", change["seed"]))["role"], "admin"
+        )
+        with self.assertRaises(access.Denied):
+            self.service.bootstrap()
+
+    def test_restore_never_reopens_an_empty_store(self):
+        digest = hashlib.sha256(
+            (self.home / "operator.sqlite3").read_bytes()
+        ).hexdigest()
+        with self.assertRaises(ValueError):
+            runtime.reconcile(self.home, digest)
 
     def test_never_reopen_bootstrap_by_rollback(self):
         self.owner()

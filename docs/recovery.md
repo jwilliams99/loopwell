@@ -4,6 +4,10 @@ Use this checklist for a local, isolated installation. The [image review](image-
 still blocks distribution. Run commands from the checkout that matches
 the image. Use synthetic sign-ins throughout the rehearsal.
 
+If management is enabled, stop its API and follow the [operator
+checkpoint and restore procedure](management.md#restore-operator-access).
+Do not use a historical operator database as current access evidence.
+
 ## Before changing anything
 
 1. Record the current commit, image ID, Compose project and volume name.

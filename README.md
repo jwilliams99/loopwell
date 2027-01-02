@@ -94,6 +94,9 @@ using the commands below.
 
 ## Local operator console
 
+For an offline installation, follow the [private application workflow](release/operator.md).
+The [rehearsal](release/operator-results.md) records platform and timing limits.
+
 [Prepare the separate management runtime](docs/management.md) under its
 own account. Its launch command checks the private SQLite store and local
 TLS identity offline. The [operator access service](docs/management.md#operator-access)

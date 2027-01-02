@@ -213,7 +213,7 @@ class Management(unittest.TestCase):
             store.migrate(2)
         self.assertEqual(store.version(), 1)
         restored = runtime.prepare(self.home).store
-        self.assertEqual(restored.version(), 2)
+        self.assertEqual(restored.version(), len(storage.MIGRATIONS))
         self.assertEqual(restored.history(), baseline)
         copy = self.root / "restored"
         shutil.copytree(self.home, copy)

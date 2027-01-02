@@ -12,8 +12,8 @@ and [component review](../docs/provenance.md) still block distribution.
 Run from the repository root on a trusted build machine with Git, Bash,
 Docker Buildx, Trivy 0.77.0 and the [Python environment](../README.md#python-dependencies).
 Use native builders or an emulator that supports both Linux architectures.
-A clean rebuild needs network access to the pinned base, wheels and Trivy
-database. These commands do not push, upload or sign anything.
+A clean rebuild needs network access to the pinned base, GCC builder,
+SQLite source archive, wheels and Trivy database. These commands do not push, upload or sign anything.
 
 ```sh
 umask 077
@@ -42,7 +42,10 @@ credentials. The local workflow is separate from those jobs.
 1. Check the recorded commit and scanner version. Inspect both scan
    reports and SBOMs for unexpected packages, versions, licences and
    findings. A high or critical result stops the build. Manually reconcile
-   known issues that the scanner misses, including SQLite.
+   known issues that the scanner misses, including SQLite. Check every
+   archive layer for exactly one regular `libsqlite3.so.*` file in total.
+   Record its SHA-256 and the [local build inputs](../docs/image-review.md#local-replacement)
+   alongside the inherited package inventory.
 2. Compare both archives with `cmp` and compare the package names,
    versions and architectures in both inventories. SBOM identifiers
    and timestamps can vary. If archives differ, inspect the image
@@ -86,7 +89,8 @@ bash release/check.sh "$out" "$keydir/test.pub" "$revision"
 
 The second command verifies again before loading either image. It checks
 the platform and runs a first start, restart and resource probe with no
-external networking or host ports. Each container gets two CPUs and
+external networking or host ports. Confirm both starts report SQLite
+3.55.0 without FTS5 on each architecture. Each container gets two CPUs and
 2 GiB RAM. The probe requires Linux cgroup v2. It reports service process
 resident memory in KiB after startup and after 20 sequential synthetic
 requests, including sign-in, dashboard, API and health checks. The peak

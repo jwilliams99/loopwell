@@ -104,6 +104,9 @@ history. Never send a real password to the simulated Osprey login.
 
 ## Browser setup
 
+For a timed evaluation, use the [trial worksheet](../release/operator-trial.md)
+before initialising a new installation.
+
 Build from a trusted checkout with Node 24 or 26 and npm on a build
 machine. Use a clean tree. Vite replaces the generated directory
 `management/static/`. Keep this directory read-only for the service.

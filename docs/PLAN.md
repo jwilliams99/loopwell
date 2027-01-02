@@ -26,8 +26,8 @@ The [legacy reader review](design.md#record-compatibility) expires on
 **v0.2 local implementation complete.** The [operator console](management.md)
 is available for isolated testing. The [private rehearsal](../release/operator-results.md)
 verified the CLI, automated browser setup, offline upgrades and recovery.
-Next, time a first-time operator configuring trust in a normal browser,
-pairing an authenticator and saving recovery codes. The automated median
+Use the [first-time operator trial](../release/operator-trial.md) to time
+browser trust, authenticator pairing and recovery code storage. The automated median
 of 13.57 seconds cannot establish the five-minute human target.
 The distribution hold applies to both milestones.
 

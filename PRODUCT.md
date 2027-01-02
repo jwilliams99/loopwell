@@ -38,3 +38,13 @@ Separate real operator access from fictional Osprey sessions.
 The [delivery plan](docs/ai-planning/complete/loopwell_operator_console.md) records
 the accepted work. [API contracts](docs/management.md) define the data
 and role boundaries. Timing and browser support need rehearsal evidence.
+
+## Generated simulator applications
+
+Fictional staff use one local session to follow an order through
+Operations, Dispatch and Billing. Dispatchers manage shipment progress.
+Other staff can check the same shipment. Billing lets staff reconcile
+an invoice against the recorded payment without making a payment.
+Use only generated business facts. Keep every route separate from
+operator accounts and monitoring. Support keyboard and phone use.
+Default Osprey retains its original workflow.

@@ -49,7 +49,7 @@ while the v0.1 distribution hold remains in place.
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
 | [v0.2](ai-planning/complete/loopwell_operator_console.md) | 🟢 Complete locally | Set up a local instance, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | [v0.3](ai-planning/complete/loopwell_business_generation.md) | 🟢 Complete locally | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
-| v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
+| [v0.4](ai-planning/loopwell_linked_applications.md) | 🟡 In Progress | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
 | v0.6 | 🔵 Not Started | Investigate activity through a trusted analysis service, review alerts and export privacy-conscious reports and research datasets. |
 | v0.7 | 🔵 Not Started | Optionally use a model during generation and install validated community extensions. Keep offline generation fully functional. |
@@ -114,8 +114,9 @@ cover reuse, trust boundaries and validation. Preserve existing contracts.
 Use one branch and independently reviewed PR per unit. Verify checks on
 the exact revision before merging. Keep repository settings unchanged.
 The [v0.2 gates](ai-planning/complete/loopwell_operator_console.md#pre-implementation-gates)
-cover the separate operator service. Each later milestone needs its own
-scoped plan and gates before work starts.
+cover the separate operator service. The [generator](ai-planning/complete/loopwell_business_generation.md)
+and [linked application gates](ai-planning/loopwell_linked_applications.md#pre-implementation-gates)
+cover local v0.3 and v0.4. Each later milestone needs its own plan and gates.
 
 ## Deviations
 

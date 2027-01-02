@@ -35,3 +35,20 @@ the fictional routes and application navigation to keep out of this
 service. The Loopwell visual decisions come from the approved brief.
 React renders the forms and Vite produces local assets. Use native
 controls and authored SVGs without a component library.
+
+## Generated business applications
+
+Keep the existing [Operations pages](artexpit/content.py) and their
+record links. Carry the same company name, application navigation and
+order references across the two additional signed-in applications.
+
+- Dispatch uses deep teal, white and pale mist with a system sans face.
+  Group a page of shipments by status. Lead with origin and destination,
+  then customer and reference. Put actions on the selected shipment.
+- Billing uses warm paper, dark ink, a restrained wine accent, serif
+  headings and ruled rows with right-aligned tabular amounts. Pair the
+  invoice with the settlement reference and date.
+- Use native links and forms. Keep visible focus, explicit status text
+  and high contrast. Stack columns and label values on narrow screens.
+  No motion, remote assets or JavaScript are needed. Keep the operator
+  console branding separate.

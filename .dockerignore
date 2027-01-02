@@ -6,6 +6,7 @@
 !artexpit/
 artexpit/**
 !artexpit/*.py
+!artexpit/applications.css
 !tools/
 tools/**
 !tools/*.py

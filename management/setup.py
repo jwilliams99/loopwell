@@ -13,10 +13,10 @@ from pathlib import Path
 from cryptography.exceptions import UnsupportedAlgorithm
 
 from artexpit import crypto
+from artexpit.inputs import read_file, unique_fields
 
 _LOOPBACK = "127.0.0.1"
 _DEFAULTS = {"simulator_port": 18010, "console_port": 18011}
-_LIMIT = 16384
 
 
 def validate(settings: object) -> dict[str, int]:
@@ -34,29 +34,11 @@ def validate(settings: object) -> dict[str, int]:
     return result
 
 
-def unique_fields(items):
-    if len(items) != len(dict(items)):
-        raise ValueError("duplicate field")
-    return dict(items)
-
-
-def _read(path: Path) -> bytes:
-    with os.fdopen(
-        os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-    ) as source:
-        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
-            raise ValueError("expected a regular file")
-        data = source.read(_LIMIT + 1)
-        if len(data) > _LIMIT:
-            raise ValueError("input too large")
-        return data
-
-
 def settings_from(path):
     if path is None:
         return validate({"version": 1})
     try:
-        data = json.loads(_read(path).decode(), object_pairs_hook=unique_fields)
+        data = json.loads(read_file(path).decode(), object_pairs_hook=unique_fields)
     except (OSError, ValueError, RecursionError) as exc:
         raise ValueError("cannot read configuration") from exc
     return validate(data)
@@ -64,7 +46,7 @@ def settings_from(path):
 
 def _public(path):
     try:
-        der = crypto._pem_body(_read(path).decode(), "PUBLIC KEY")
+        der = crypto._pem_body(read_file(path).decode(), "PUBLIC KEY")
         n, e = crypto.parse_public_spki(der)
         if n.bit_length() != 4096 or e != 65537:
             raise ValueError("unexpected key parameters")

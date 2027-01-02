@@ -51,6 +51,13 @@ See the [preview notes](docs/v0.1.md), [design notes](docs/design.md) and
     - [Record handling](artexpit/crypto.py) uses PyCA cryptography. A
       [read-only adapter](artexpit/legacy.py) handles the original v1 format.
 
+## Generate a fictional business
+
+[Create and preview a business](docs/business.md) offline, then select
+the reviewed JSON file at startup with `ARTEXPIT_BUSINESS`. Leave it
+unset for the original Osprey installation. Use separate state and keys
+for each installation. The [distribution hold](docs/PLAN.md) still applies.
+
 ## Preview local settings
 
 The v0.2 setup command prepares a new installation on a local POSIX host.

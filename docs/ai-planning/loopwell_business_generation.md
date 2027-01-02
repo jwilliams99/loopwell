@@ -52,11 +52,11 @@ visitors as separate untrusted inputs.
 
 ## Phase 1 — offline business and simulator
 
-**🔵 Not Started**
+**🟡 In Progress** · Gates rechecked at `8156847`.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| GEN-1 | 🟪 Other · queued | Define version 1, guided and random CLI generation, deterministic preview, export and startup. Vary company, application, navigation, sector-specific records, employee count and transaction volume. Use generated staff for simulated accounts. Preserve default Osprey and isolate generated state. | Reject malformed and unsafe files. Compare fresh processes, preview, pages, API, role checks, snapshots and restart. Exercise offline CLI, Compose configuration and existing regression gates. |
+| [GEN-1](https://github.com/jwilliams99/loopwell/pull/55) | 🔎 Under Review | Define version 1, guided and random CLI generation, deterministic preview, export and startup. Vary company, application, navigation, sector-specific records, employee count and transaction volume. Use generated staff for simulated accounts. Preserve default Osprey and isolate generated state. | Reject malformed and unsafe files. Compare fresh processes, preview, pages, API, role checks, snapshots and restart. Exercise offline CLI, Compose configuration and existing regression gates. |
 
 ## Phase 2 — operator wizard
 

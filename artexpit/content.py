@@ -44,6 +44,8 @@ _EVENTS = [
 
 
 def model_for(world: dict) -> World:
+    if persona.BUSINESS:
+        return World.from_definition(persona.BUSINESS)
     return World(world.get("seed", "osprey"), world["fake_users"])
 
 
@@ -90,7 +92,7 @@ def hint_for(path: str, next_id: int) -> tuple[str, str]:
                 f"/admin/users/{next_id}/activity",
             ),
             (
-                "api keys are issued by vault.osprey.internal; the bootstrap token is in the ops repo (VPN only)",
+                f"api keys are issued by vault.{persona.SLUG}.internal; the bootstrap token is in the ops repo (VPN only)",
                 "/admin/settings/api-keys",
             ),
             (
@@ -116,6 +118,11 @@ def _shell(title: str, body: str, crumb: str = "") -> str:
         f"<a href='/admin/audit'>Audit</a> · <a href='/backups/'>Backups</a> · "
         f"<a href='/logout'>Sign out</a></p>"
     )
+    if business := persona.BUSINESS:
+        nav = nav.replace(
+            "</b>", f"</b> · <a href='/admin/orders/'>{business.sector.navigation}</a>"
+        )
+        nav = f"<div style='border-top:5px solid {business.colour}'>{nav}</div>"
     crumb_html = f"<p class='crumb'>{crumb}</p>" if crumb else ""
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
@@ -173,7 +180,7 @@ def render_login(csrf: str, error: str = "", debug: bool = False) -> str:
         debug_note = (
             '<!-- DEBUG (APP_DEBUG=1): ldap_bind: sqlite3.OperationalError: near "\'": syntax error\n'
             "     filter: (&(uid='admin'')(objectClass=inetOrgPerson))\n"
-            "     trace written to /var/log/osprey/auth-debug.log (7d retention)\n"
+            f"     trace written to /var/log/{persona.SLUG}/auth-debug.log (7d retention)\n"
             "     hint: pre-migration identity notes in /admin/settings/migration-notes -->"
         )
     body = (
@@ -435,7 +442,7 @@ def render_audit(world: dict, filter_text: str = "") -> str:
             note = (
                 f"<p>No audit events matched <code>{_html.escape(filter_text)}</code>. "
                 "Historical audit rows are rotated to "
-                "<code>/var/log/osprey/export.log</code> nightly "
+                f"<code>/var/log/{persona.SLUG}/export.log</code> nightly "
                 "(see <a href='/admin/settings/migration-notes'>migration notes</a>).</p>"
             )
     body = (
@@ -458,12 +465,12 @@ def render_sql_error(filter_text: str) -> str:
     body = (
         "<h1>500 Internal Server Error</h1><hr><pre>"
         "Traceback (most recent call last):\n"
-        '  File "/srv/osprey/console/views/audit.py", line 212, in list_events\n'
+        f'  File "/srv/{persona.SLUG}/console/views/audit.py", line 212, in list_events\n'
         '    rows = db.execute("SELECT ts, actor, action, result FROM audit_events "\n'
         '                      "WHERE action LIKE \'%" + q + "%\'").fetchall()\n'
         'sqlite3.OperationalError: near "\'": syntax error\n\n'
         f"-- query: SELECT ts, actor, action, result FROM audit_events WHERE action LIKE '%{q}%'\n"
-        "-- rotated audit rows: /var/log/osprey/export.log\n"
+        f"-- rotated audit rows: /var/log/{persona.SLUG}/export.log\n"
         "-- deployment notes: /admin/settings/migration-notes"
         "</pre><hr><center>nginx/1.24.0 (Ubuntu)</center>"
     )
@@ -493,7 +500,7 @@ _SETTINGS_TREE = {
             "nightly backup under <code>/backups/</code> (see export-bridge manifest).</p>"
             "<p>LDAP self-service password reset is disabled until the new IdP is live. "
             "Contact the IT service desk (ext. 4410).</p>"
-            "<p>Deployed by ansible role osprey-console. Do NOT switch back to the old "
+            f"<p>Deployed by ansible role {persona.SLUG}-console. Do NOT switch back to the old "
             "session backend without running scripts/migrate-sessions first (OS-199).</p>"
         ),
     ),
@@ -501,7 +508,7 @@ _SETTINGS_TREE = {
         "API keys",
         (
             "<h1>API keys</h1>"
-            "<p>Keys are issued by <code>vault.osprey.internal</code> and are not stored "
+            f"<p>Keys are issued by <code>vault.{persona.SLUG}.internal</code> and are not stored "
             "here. The bootstrap token used by CI was revoked on 2026-12-02 (OS-211).</p>"
             "<table><tr><th>Label</th><th>Prefix</th><th>Issued</th><th>Status</th></tr>"
             "<tr><td>ci-deploy</td><td><code>ospk_a3f1…</code></td><td>2026-11-02</td><td>revoked</td></tr>"
@@ -516,7 +523,7 @@ _SETTINGS_TREE = {
         (
             "<h1>Backup policy</h1>"
             "<p>Nightly snapshots are written to the object store "
-            "(<code>s3.osprey.internal</code>, currently <a href='/status'>degraded</a>) and "
+            f"(<code>s3.{persona.SLUG}.internal</code>, currently <a href='/status'>degraded</a>) and "
             "mirrored to <a href='/backups/'>/backups/</a> until retention sweeps run.</p>"
             "<p>Restore runbook: <a href='/docs/restore.html'>docs/restore.html</a>.</p>"
         ),
@@ -545,7 +552,7 @@ def render_settings(
             body += (
                 f"<h2>Key issued</h2>"
                 f"<p>New key (shown once): <code>{_html.escape(issued)}</code></p>"
-                "<p>Propagation to <code>vault.osprey.internal</code> can lag up to "
+                f"<p>Propagation to <code>vault.{persona.SLUG}.internal</code> can lag up to "
                 "5 minutes while the identity migration is open (OS-211). If the key "
                 "is rejected, re-check <a href='/admin/settings/migration-notes'>"
                 "migration notes</a>.</p>"
@@ -642,7 +649,7 @@ _DOCS = {
             "<h1>Restore runbook</h1>"
             "<p>1. Fetch the nightly snapshot from <a href='/backups/'>/backups/</a>. "
             "2. Verify the manifest (last member of the archive). 3. Restore the DB "
-            "snapshot to <code>db.osprey.internal</code> (VPN only). 4. Replay the "
+            f"snapshot to <code>db.{persona.SLUG}.internal</code> (VPN only). 4. Replay the "
             "object-store delta from the ops archive.</p>"
             "<p>Snapshots are large (hundreds of MB); do not verify checksums over the "
             "LAN mirror — the manifest includes sizes and a shipment sample.</p>"
@@ -706,7 +713,7 @@ def render_env(world: dict) -> str:
     db_pw = _stable_id("dbpw", 7)
     s3_key = f"AKIA{''.join(rng.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ234567') for _ in range(16))}"
     return (
-        "# deployed by ansible role osprey-console\n"
+        f"# deployed by ansible role {persona.SLUG}-console\n"
         "# ticket OS-199: do NOT switch back to the old session backend without\n"
         "# running scripts/migrate-sessions first\n"
         "APP_ENV=production\n"
@@ -717,10 +724,10 @@ def render_env(world: dict) -> str:
         f"S3_ENDPOINT=https://{persona.S3_HOST}\n"
         f"S3_ACCESS_KEY={s3_key}\n"
         "S3_SECRET_KEY_FILE=/run/secrets/s3_secret\n"
-        "LDAP_URL=ldaps://idp1.osprey.internal\n"
-        "LDAP_BIND_DN=cn=svc-console,ou=service,dc=osprey,dc=internal\n"
+        f"LDAP_URL=ldaps://idp1.{persona.SLUG}.internal\n"
+        f"LDAP_BIND_DN=cn=svc-console,ou=service,dc={persona.SLUG},dc=internal\n"
         "# bootstrap api token revoked 2026-12-02 (OS-211) - vault issues keys now\n"
-        "VAULT_ADDR=https://vault.osprey.internal:8200\n"
+        f"VAULT_ADDR=https://vault.{persona.SLUG}.internal:8200\n"
         "SESSION_BACKEND=redis  # was: cookie-signed (see OS-199)\n"
         "FEATURE_SSO_MIGRATION=1\n"
     )
@@ -897,11 +904,11 @@ def config_snapshot_gz() -> bytes:
         for name, body in [
             (
                 "nginx.conf",
-                "server { listen 443 ssl; server_name ops.osprey.internal; }\n",
+                f"server {{ listen 443 ssl; server_name ops.{persona.SLUG}.internal; }}\n",
             ),
             (
                 "crontab.txt",
-                "20 2 * * * /opt/osprey/bin/nightly-export >> /var/log/export.log 2>&1\n",
+                f"20 2 * * * /opt/{persona.SLUG}/bin/nightly-export >> /var/log/export.log 2>&1\n",
             ),
             (
                 "app.env",
@@ -954,7 +961,7 @@ def backup_listing(world: dict) -> list[tuple[str, str, str]]:
 
 def backup_readme() -> str:
     return (
-        "Nightly snapshots mirrored from s3.osprey.internal.\n"
+        f"Nightly snapshots mirrored from s3.{persona.SLUG}.internal.\n"
         "tar tf works; the MANIFEST inside each archive lists sizes, counts and a shipment sample.\n"
         "2026-12-13 export failed (object_store degraded) - see migration notes.\n"
     )

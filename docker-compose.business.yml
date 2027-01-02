@@ -1,0 +1,12 @@
+# Set ARTEXPIT_BUSINESS to an absolute host path. Mount only the definition.
+services:
+  artexpit:
+    environment:
+      ARTEXPIT_BUSINESS: /business.json
+    volumes:
+      - type: bind
+        source: ${ARTEXPIT_BUSINESS:?Select a business definition}
+        target: /business.json
+        read_only: true
+        bind:
+          create_host_path: false

@@ -8,7 +8,7 @@ import random
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from . import persona
+from .business import Definition
 
 
 def rng_for(path: str, tag: str = "") -> random.Random:
@@ -123,6 +123,11 @@ class World:
     seed: str
     size: int
     version: int = VERSION
+    business: Definition | None = None
+
+    @classmethod
+    def from_definition(cls, business: Definition):
+        return cls(business.seed, business.employees, business=business)
 
     resources = ("users", *FIXED, *PREFIX)
     references = {
@@ -142,6 +147,11 @@ class World:
     }
 
     def __post_init__(self):
+        if self.business and (self.seed, self.size) != (
+            self.business.seed,
+            self.business.employees,
+        ):
+            raise ValueError("inconsistent business")
         if (
             type(self.version) is not int
             or self.version != VERSION
@@ -154,6 +164,10 @@ class World:
 
     @property
     def identity(self):
+        if self.business:
+            return self.business.identity
+        from . import persona
+
         data = (
             self.version,
             self.seed,
@@ -166,13 +180,21 @@ class World:
     def count(self, kind):
         if kind not in self.resources:
             return 0
+        if self.business and kind in PREFIX:
+            return self.business.orders
         return len(FIXED[kind]) if kind in FIXED else self.size
+
+    def _department(self, name):
+        if self.business and name == "operations":
+            return self.business.industry + "-operations"
+        return name
 
     def identifier(self, kind, index):
         if not 1 <= index <= self.count(kind):
             raise ValueError("record outside world")
         if kind in FIXED:
-            return FIXED[kind][index - 1]
+            value = FIXED[kind][index - 1]
+            return self._department(value) if kind == "departments" else value
         return str(index) if kind == "users" else f"{PREFIX[kind]}-{index:06d}"
 
     def _numbered_record(self, kind, key):
@@ -180,17 +202,27 @@ class World:
         if len(digits) > 6 or not digits.isascii() or not digits.isdecimal():
             return None
         index = int(digits)
-        if not 1 <= index <= self.size or key != self.identifier(kind, index):
+        if not 1 <= index <= self.count(kind) or key != self.identifier(kind, index):
             return None
         if kind == "users":
             return self.employee(key)
-        return self._consignment(index)[kind]
+        row = self._consignment(index)[kind]
+        if self.business:
+            sector = self.business.sector
+            if kind == "orders":
+                row["goods"] = rng_for(key, self.identity).choice(sector.goods)
+            elif kind == "jobs":
+                row["name"] = sector.job
+        return row
 
     def get(self, kind, key):
         if kind not in self.resources or not isinstance(key, str):
             return None
         if kind in FIXED:
-            if key not in FIXED[kind]:
+            if kind == "departments":
+                if key not in map(self._department, FIXED[kind]):
+                    return None
+            elif key not in FIXED[kind]:
                 return None
             return {
                 "id": key,
@@ -220,7 +252,7 @@ class World:
                 "auditor": "assurance",
                 "billing": "finance",
                 "warehouse-ops": "facilities",
-            }.get(role, "operations"),
+            }.get(role, self._department("operations")),
             "joined": date(
                 rng.randint(2011, 2025), rng.randint(1, 12), rng.randint(1, 28)
             ).isoformat(),

@@ -69,9 +69,14 @@ def _config() -> dict:
         "seed": env("WORLD_SEED", "osprey"),
         "db_pages": int(env("DATABASE_MAX_PAGES", "4096")),
         "login_limit": int(env("LOGIN_LIMIT", "10")),
-        "fake_users": int(env("FAKE_USERS", "500")),
     }
 
+    if profile := persona.BUSINESS:
+        cfg.update(
+            simulation=profile.scope, seed=profile.seed, fake_users=profile.employees
+        )
+    else:
+        cfg["fake_users"] = int(env("FAKE_USERS", "500"))
     for key, value in cfg.items():
         if isinstance(value, int) and value < (0 if key.endswith("_ms") else 1):
             raise ValueError(f"invalid setting {key}")
@@ -205,7 +210,7 @@ def _api_auth(handler, sessions):
                 json.dumps(error).encode(),
                 "application/json",
                 401,
-                headers=[("WWW-Authenticate", 'Bearer realm="osprey"')],
+                headers=[("WWW-Authenticate", f'Bearer realm="{persona.SLUG}"')],
                 route="json",
             ),
             None,

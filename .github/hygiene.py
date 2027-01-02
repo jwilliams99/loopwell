@@ -1,4 +1,5 @@
 """Cross-check runtime configuration and ticket age without loading local state."""
+
 import datetime
 import re
 import subprocess
@@ -10,7 +11,11 @@ used = set()
 for path in Path("artexpit").glob("*.py"):
     used.update(re.findall(r'(?:env|os.environ.get)\("([A-Z_]+)"', path.read_text()))
 compose = set()
-for template in ("docker-compose.yml", "docker-compose.activity.yml"):
+for template in (
+    "docker-compose.yml",
+    "docker-compose.activity.yml",
+    "docker-compose.business.yml",
+):
     compose.update(re.findall(r"\$\{(\w+)", Path(template).read_text()))
 expected = used | compose
 errors = []
@@ -23,14 +28,18 @@ if declared != expected:
 fixed = {"ARTEXPIT_HOST", "ARTEXPIT_STATE"}
 if missing := used - fixed - compose:
     errors.append(f"Missing Compose overrides {sorted(missing)}")
-for path in subprocess.check_output(["git", "ls-files", "*.py"], text=True).splitlines():
+for path in subprocess.check_output(
+    ["git", "ls-files", "*.py"], text=True
+).splitlines():
     for line, value in enumerate(Path(path).read_text().splitlines(), 1):
         if re.search(r"#\s*(TODO|FIXME|HACK)\b", value):
             blame = subprocess.check_output(
                 ["git", "blame", "--porcelain", "-L", f"{line},{line}", path], text=True
             )
             created = int(re.search(r"author-time (\d+)", blame)[1])
-            if time.time() - created > 90 * 86400 or not re.search(r"#\d+|[A-Z]+-\d+", value):
+            if time.time() - created > 90 * 86400 or not re.search(
+                r"#\d+|[A-Z]+-\d+", value
+            ):
                 errors.append(f"Expired or unticketed work at {path} line {line}")
 if errors:
     raise SystemExit("\n".join(errors))

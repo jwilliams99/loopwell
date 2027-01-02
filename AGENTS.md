@@ -32,6 +32,9 @@ Siblings:
 
 ```
 artexpit/
+  business.py  # versioned fictional business definition and choices
+  generate.py  # offline creation and preview
+  inputs.py    # bounded local input and duplicate field checks
   persona.py   # fictional org constants (company, app, version, internal DNS)
   nginx.py     # nginx-verbatim error pages, autoindex, ETag/Last-Modified
   content.py   # deterministic pages, API records, docs and backup streams

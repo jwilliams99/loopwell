@@ -35,6 +35,6 @@ Separate real operator access from fictional Osprey sessions.
 
 ## Evidence
 
-The [delivery plan](docs/ai-planning/loopwell_operator_console.md) records
+The [delivery plan](docs/ai-planning/complete/loopwell_operator_console.md) records
 the accepted work. [API contracts](docs/management.md) define the data
 and role boundaries. Timing and browser support need rehearsal evidence.

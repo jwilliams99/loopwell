@@ -23,6 +23,14 @@ rebuild and verify the replacement images, and obtain release approval.
 The [legacy reader review](design.md#record-compatibility) expires on
 31 March 2027.
 
+**v0.2 local implementation complete.** The [operator console](management.md)
+is available for isolated testing. The [private rehearsal](../release/operator-results.md)
+verified the CLI, automated browser setup, offline upgrades and recovery.
+Next, time a first-time operator configuring trust in a normal browser,
+pairing an authenticator and saving recovery codes. The automated median
+of 13.57 seconds cannot establish the five-minute human target.
+The distribution hold applies to both milestones.
+
 ## Release milestones
 
 Each milestone ends when its outcome is verified. The owner approved
@@ -32,7 +40,7 @@ while the v0.1 distribution hold remains in place.
 | Release | Status | What an operator can do |
 |---|---|---|
 | [v0.1](ai-planning/loopwell_community_preview.md) | ⏸️ On Hold | Install a verified Osprey preview in an isolated environment, upgrade it and recover data. Clear security, quality and packaging blockers. |
-| [v0.2](ai-planning/loopwell_operator_console.md) | 🟡 In Progress | Set up a local instance in about five minutes, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
+| [v0.2](ai-planning/complete/loopwell_operator_console.md) | 🟢 Complete locally | Set up a local instance, manage access with MFA and roles, and monitor aggregate activity from a separate console. |
 | v0.3 | 🔵 Not Started | Generate, preview, export and recreate a fictional business from a versioned definition, entirely offline. |
 | v0.4 | 🔵 Not Started | Run several related applications with shared business facts, distinct visual designs and a choice of industries. |
 | v0.5 | 🔵 Not Started | Let a business evolve over time while keeping visitor changes isolated by default and preserving consistent history. |
@@ -40,7 +48,7 @@ while the v0.1 distribution hold remains in place.
 | v0.7 | 🔵 Not Started | Optionally use a model during generation and install validated community extensions. Keep offline generation fully functional. |
 | v1.0 | 🔵 Not Started | Run a stable community release with tested upgrades, recovery, documented limits and independent readiness evidence. |
 
-Generation work follows **both v0.1 and v0.2**. Continue evaluation
+Generation work follows **both v0.1 and v0.2**. The v0.1 release remains on hold. Continue evaluation
 throughout. Live upstream routing, changes to real sessions and any
 separate edge study remain on hold. The old template tasks are inputs to
 v0.3 and v0.4.
@@ -97,7 +105,7 @@ The [v0.1 gates](ai-planning/loopwell_community_preview.md#pre-implementation-ga
 cover reuse, trust boundaries and validation. Preserve existing contracts.
 Use one branch and independently reviewed PR per unit. Verify checks on
 the exact revision before merging. Keep repository settings unchanged.
-The [v0.2 gates](ai-planning/loopwell_operator_console.md#pre-implementation-gates)
+The [v0.2 gates](ai-planning/complete/loopwell_operator_console.md#pre-implementation-gates)
 cover the separate operator service. Each later milestone needs its own
 scoped plan and gates before work starts.
 

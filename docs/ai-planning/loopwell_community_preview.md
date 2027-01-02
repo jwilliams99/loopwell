@@ -208,7 +208,7 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
 ### 2026-12-31 17:42 Australia/Sydney · Proposed v0.2 sequence
 
 - Recorded by Codex. The owner asked to proceed with the next milestone.
-  The [operator console draft](loopwell_operator_console.md) is available
+  The [operator console draft](complete/loopwell_operator_console.md) is available
   for discussion before v0.1 release and archival.
 - Proposed deviation. Allow local v0.2 implementation after approval of
   the detailed units while v0.1 distribution is on hold.
@@ -222,7 +222,7 @@ release decision. Revisit the v1 scanner exception by 31 March 2027.
 
 ### 2026-12-31 17:58 Australia/Sydney · Approved v0.2 sequence
 
-- Recorded by Codex. Start local [v0.2 work](loopwell_operator_console.md)
+- Recorded by Codex. Start local [v0.2 work](complete/loopwell_operator_console.md)
   before release and archival because the nine preview units have merged.
 - Impact and remedy. Loopwell milestone order only. Keep the candidate
   separate and preserve the image review deadline, component checks and

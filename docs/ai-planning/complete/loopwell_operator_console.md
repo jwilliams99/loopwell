@@ -1,19 +1,25 @@
 Created: 2026-12-31 17:40 Australia/Sydney\
-Completed: Not completed\
+Completed: 2027-01-02 14:15 Australia/Sydney\
 Approved by: jwilliams99\
 Approved date: 2026-12-31 17:58 Australia/Sydney\
 Mirrors: None
 
 # Loopwell operator console
 
-**v0.2 local development.** A homelab or small-business operator can set up one
+**v0.2 local implementation complete.** All eight units merged after
+independent reviews and ten successful hosted checks per PR. The timed
+installation target was exercised with an automated local client.
+Human setup and native browser trust still need a usability trial.
+Distribution remains on hold.
+
+**Operator goal.** A homelab or small-business operator can set up one
 Osprey instance, enrol a second factor and see the first recorded request
 in about five minutes. A second operator can sign in with less access.
 Everything works offline once the software is available locally.
 
 The owner approved all eight units through independently reviewed PRs
-and an [early local start](loopwell_community_preview.md#deviations).
-The [distribution hold](../image-review.md) remains in place for the
+and an [early local start](../loopwell_community_preview.md#deviations).
+The [distribution hold](../../image-review.md) remains in place for the
 image and derived bundles. Use isolated local tests only.
 
 ## Operator journey
@@ -55,10 +61,10 @@ relevant files against main before each phase.
 
 | Existing surface | Decision |
 |---|---|
-| [Server](../../artexpit/server.py), [console](../../artexpit/console.py) and [storage](../../artexpit/storage.py) | Keep fictional identities, cookies, routes and SQLite migrations intact. Create a separate Python package, process, service identity and SQLite data access layer for operators. Reuse the ordered transactional migration pattern and [migration tests](../../tests/test_storage.py). |
-| [Key generator](../../tools/keygen.py), [recorder](../../artexpit/stats.py), [reader](../../tools/verify.py) | Keep key generation offline. Reuse public-key validation. Count only successfully sealed HTTP events after the recorder returns. Preserve signatures, sequence, v1/v2 reading, v2 writing and storage failure handling. |
-| [Configuration](../../.env.example), [Compose](../../docker-compose.yml), [recovery](../recovery.md) | Map a versioned allowlist to existing simulator settings. Keep existing standalone and Compose commands working. The host launcher owns file writes and process control. The web service gets no shell, Docker socket or arbitrary paths. |
-| [Python lock](../../requirements.txt), [Makefile](../../Makefile), [checks](../../.github/workflows/checks.yml), [coverage](../../.github/gates.py) | Use the locked PyCA library for password hashing, TOTP and authenticated seed encryption. Cover new packages in all checks. Build the roadmap’s React, TypeScript and Vite application separately and serve static files from the management origin. Keep Node and operator code outside the simulator image. |
+| [Server](../../../artexpit/server.py), [console](../../../artexpit/console.py) and [storage](../../../artexpit/storage.py) | Keep fictional identities, cookies, routes and SQLite migrations intact. Create a separate Python package, process, service identity and SQLite data access layer for operators. Reuse the ordered transactional migration pattern and [migration tests](../../../tests/test_storage.py). |
+| [Key generator](../../../tools/keygen.py), [recorder](../../../artexpit/stats.py), [reader](../../../tools/verify.py) | Keep key generation offline. Reuse public-key validation. Count only successfully sealed HTTP events after the recorder returns. Preserve signatures, sequence, v1/v2 reading, v2 writing and storage failure handling. |
+| [Configuration](../../../.env.example), [Compose](../../../docker-compose.yml), [recovery](../../recovery.md) | Map a versioned allowlist to existing simulator settings. Keep existing standalone and Compose commands working. The host launcher owns file writes and process control. The web service gets no shell, Docker socket or arbitrary paths. |
+| [Python lock](../../../requirements.txt), [Makefile](../../../Makefile), [checks](../../../.github/workflows/checks.yml), [coverage](../../../.github/gates.py) | Use the locked PyCA library for password hashing, TOTP and authenticated seed encryption. Cover new packages in all checks. Build the roadmap’s React, TypeScript and Vite application separately and serve static files from the management origin. Keep Node and operator code outside the simulator image. |
 
 ### Threat model
 
@@ -147,7 +153,8 @@ of untrusted connections. Hosted Python coverage reached 93%.
 
 ## Phase 3 — browser console and rehearsal
 
-**🟡 In Progress** · Started 2027-01-02 12:39 Australia/Sydney.
+**🟢 Complete** · Started 2027-01-02 12:39 Australia/Sydney.
+Completed 2027-01-02 14:15 Australia/Sydney.
 Rechecked the gates at `edcf957`. The operator approved a light,
 high-contrast, deep blue console with guided setup and monitoring first.
 Use the existing HTTPS origin, access policy and snapshot contract.
@@ -156,7 +163,7 @@ tests. Independent design and implementation reviews led to clearer
 recovery instructions, expiry handling and single-line recovery codes.
 Chrome passed the 1280 px and 375 px setup, keyboard, MFA, sign-in,
 settings preview, recovery and origin-isolation flows. The test transport
-pinned the fixture certificate. Browser trust setup remains for OPS-8.
+pinned the fixture certificate. OPS-8 tested trust during automated setup.
 
 OPS-7 passed all ten hosted checks, 208 Python tests, seven frontend
 tests and the desktop and phone browser flows. The overview counted
@@ -168,18 +175,25 @@ detection and the overlap between session checks and factor replacement.
 |---|---|---|---|
 | [OPS-6](https://github.com/jwilliams99/loopwell/pull/46) | ✅ Complete | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
 | [OPS-7](https://github.com/jwilliams99/loopwell/pull/48) | ✅ Complete | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
-| [OPS-8](https://github.com/jwilliams99/loopwell/pull/49) | 🔎 Under Review | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
+| [OPS-8](https://github.com/jwilliams99/loopwell/pull/49) | ✅ Complete | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
 
-The [OPS-8 rehearsal](../../release/operator-results.md) records automated
+OPS-8 passed 211 Python tests, seven frontend tests, both browser
+layouts and all ten hosted jobs. Two reviewers checked the recovery
+command, packaging and documentation. Three clean automated installs
+took 13.57, 13.68 and 11.87 seconds. A separate CLI installation
+passed. Native ARM64 and emulated AMD64 passed offline operation,
+upgrade, rollback and revocation tests. No release was published.
+
+The [OPS-8 rehearsal](../../../release/operator-results.md) records automated
 timings, offline platform tests, restore evidence and remaining human
-validation. The [installation workflow](../../release/operator.md)
+validation. The [installation workflow](../../../release/operator.md)
 keeps both application archives private.
 
 ## Verification and rollback
 
 Start timing with verified software, a supported host, an authenticator
 and an operator public key available. Report preparation time separately.
-Compare idle and normal memory use with the [roadmap targets](../PLAN.md#how-we-judge-progress).
+Compare idle and normal memory use with the [roadmap targets](../../PLAN.md#how-we-judge-progress).
 Measure simulator overhead with publication on and off. Record observed
 limits and unresolved risks. Keep automated timings separate from human
 usability evidence.
@@ -187,7 +201,7 @@ usability evidence.
 Before upgrade, stop writers and back up both stores and their respective
 keys separately. Rehearse on copies. To revert, stop management, revoke
 sessions, disable publication, restore the prior simulator configuration
-and matching backup if needed, and follow the [recovery checks](../recovery.md).
+and matching backup if needed, and follow the [recovery checks](../../recovery.md).
 Verify signing identity, chain continuity, simulation data and access.
 Preserve newer evidence separately. Keep management closed during restore.
 Require the operator to reconcile accounts, roles and enrolled factors
@@ -197,7 +211,7 @@ Never reopen bootstrap automatically.
 
 Completion requires all eight merges, verified acceptance evidence and
 documented recovery. The owner decides distribution separately after
-the [image](../image-review.md) and [component](../provenance.md) reviews.
+the [image](../../image-review.md) and [component](../../provenance.md) reviews.
 Generation remains behind both roadmap milestones.
 
 ## Deviations

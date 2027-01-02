@@ -34,8 +34,14 @@ jobs:
           fi
           git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
           python3 -B .github/gates.py coverage "$RUNNER_TEMP/base"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check browser console and dependency inventory
+        run: make console-check
       - name: Scan application code
-        run: pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config p/python --severity ERROR --error artexpit management tools release
+        run: pipx run --spec semgrep==1.190.0 semgrep scan --metrics=off --config p/python --config p/typescript --severity ERROR --error artexpit management tools release console/src console/tests
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

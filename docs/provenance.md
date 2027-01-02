@@ -57,3 +57,13 @@ source where required. Retain any required source or offer with the
 artefact. The base package list alone cannot demonstrate fulfilment.
 Record any gaps in the release review and withhold distribution until
 resolved. Recheck the [SQLite findings](image-review.md) separately.
+
+## Local operator console
+
+The [npm lock](../console/package-lock.json) covers the browser build
+and its developer tools. React, React DOM and Scheduler carry identical
+[MIT terms](../console/THIRD_PARTY_LICENSES.txt) in the reviewed install.
+Retain those terms alongside the generated static bundle. Review the
+CycloneDX inventory from `make console-check` and check the actual built
+contents, notices and signatures again before any distribution.
+The simulator image excludes the console.

@@ -92,6 +92,12 @@ Choose one runtime. Keep the generated directory in place. Never execute
 an environment file as shell code. Existing installations can continue
 using the commands below.
 
+## Offline management checks
+
+[Prepare the separate management runtime](docs/management.md) under its
+own account. Its launch command checks the private SQLite store and local
+TLS identity offline. The management API and sign-in are still pending.
+
 ## Optional local activity counters
 
 Live monitoring is off by default. To enable it, create a dedicated empty
@@ -242,6 +248,9 @@ and emit a CycloneDX inventory to the job log. No image is published.
 Signing and persistent SBOM storage are required before a release pipeline
 can publish images. Repository settings remain unchanged by owner request.
 Verify check results on the exact revision before merging each PR.
+
+The management secrets backend is a private directory on encrypted local
+storage. Follow the [permissions, backup and rotation guidance](docs/management.md#local-trust-and-secrets).
 
 The Python checks now fail CI for formatting, import order, lint, types,
 unused code, complexity or dependency audit findings. Semgrep errors block

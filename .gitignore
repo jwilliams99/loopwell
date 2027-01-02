@@ -16,3 +16,5 @@ wheels/
 .openchamber/
 activity.bin
 .activity-*
+seed.key
+secrets/

@@ -1,0 +1,8 @@
+# Security and deployment review paths
+/management/ @jwilliams99
+/artexpit/ @jwilliams99
+/.github/ @jwilliams99
+/Dockerfile @jwilliams99
+/docker-compose*.yml @jwilliams99
+/requirements.txt @jwilliams99
+/release/ @jwilliams99

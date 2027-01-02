@@ -28,6 +28,8 @@ jobs:
           python3 -m pip check
       - name: Check clean and populated database migrations
         run: python3 -B -m unittest discover -s tests -p test_storage.py -v
+      - name: Check isolated management migrations, recovery and TLS
+        run: python3 -B -m unittest discover -s tests -p test_management.py -v
       - run: make tests
 
   scans:

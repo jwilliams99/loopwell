@@ -9,6 +9,7 @@ import {
   type State,
 } from "./flow";
 import { api, problem, RequestError } from "./client";
+import { useGuard, type Reason } from "./guard";
 import { Workspace } from "./workspace";
 import { Brand } from "./brand";
 import "./main.css";
@@ -171,10 +172,14 @@ async function submit(state: FormState, fields: FormData, dispatch: Dispatch) {
     case "confirm":
       dispatch({
         type: "secured",
-        session: await api<Signed>("confirm", {
-          ...data,
-          ticket: state.pending.ticket,
-        }),
+        session: await api<Signed>(
+          "confirm",
+          {
+            ...data,
+            ticket: state.pending.ticket,
+          },
+          state.token,
+        ),
       });
       break;
     default:
@@ -185,6 +190,16 @@ async function submit(state: FormState, fields: FormData, dispatch: Dispatch) {
   }
 }
 
+function entryProblem(state: FormState, e: unknown) {
+  if (
+    state.step === "confirm" &&
+    state.token &&
+    e instanceof RequestError &&
+    e.status === 403
+  )
+    return "Try the next code or cancel and sign in again to start a new five-minute verification window.";
+  return entryError(state.step, e);
+}
 function entryError(step: FormState["step"], e: unknown) {
   if (!(e instanceof RequestError) || e.status !== 403) return problem(e);
   switch (step) {
@@ -196,8 +211,38 @@ function entryError(step: FormState["step"], e: unknown) {
       return "Check your operator name, password and code. Use a fresh code for each attempt.";
   }
 }
+function Back({ state, dispatch }: Send & { state: FormState }) {
+  if (state.step === "confirm" && state.token)
+    return (
+      <button type="button" onClick={() => dispatch({ type: "cancel" })}>
+        Cancel replacement
+      </button>
+    );
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (
+          state.step !== "confirm" ||
+          window.confirm(
+            "Leave setup? Your code has been used. You’ll need a new setup code, invitation or unused recovery code to start again.",
+          )
+        )
+          dispatch({ type: "choose", step: "login" });
+      }}
+    >
+      Back to sign in
+    </button>
+  );
+}
 function Form({ state, dispatch }: Send & { state: FormState }) {
   const [busy, setBusy] = useState(false);
+  // Confirmation replaces the bearer atomically. Retire checks for the old token first.
+  useEntryGuard(
+    busy ? undefined : protectedToken(state),
+    dispatch,
+    state.revision,
+  );
   const [error, setError] = useState("");
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -207,7 +252,7 @@ function Form({ state, dispatch }: Send & { state: FormState }) {
     try {
       await submit(state, new FormData(event.currentTarget), dispatch);
     } catch (e) {
-      setError(entryError(state.step, e));
+      setError(entryProblem(state, e));
     } finally {
       setBusy(false);
     }
@@ -249,31 +294,43 @@ function Form({ state, dispatch }: Send & { state: FormState }) {
             </button>
           </>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              if (
-                state.step !== "confirm" ||
-                window.confirm(
-                  "Leave setup? Your code has been used. You’ll need a new setup code, invitation or unused recovery code to start again.",
-                )
-              )
-                dispatch({ type: "choose", step: "login" });
-            }}
-          >
-            Back to sign in
-          </button>
+          <Back state={state} dispatch={dispatch} />
         )}
       </fieldset>
     </form>
   );
 }
 
+function useEntryGuard(
+  token: string | undefined,
+  dispatch: Dispatch,
+  revision: number,
+) {
+  const expire = useCallback(
+    (reason: Reason) => dispatch({ type: "expire", reason }),
+    [revision],
+  );
+  useGuard(token, expire);
+}
+function protectedToken(state: State) {
+  if (state.step === "confirm") return state.token;
+}
 function EntryScreen({
   state,
   dispatch,
 }: Send & { state: Exclude<State, { step: "ready" }> }) {
-  const [title, intro] = copy[state.step];
+  useEntryGuard(
+    state.step === "codes" ? state.session.token : undefined,
+    dispatch,
+    state.revision,
+  );
+  const [title, intro] =
+    state.step === "confirm" && state.token
+      ? [
+          "Replace your authenticator",
+          "Keep your existing authenticator until verification succeeds. Finish within 5 minutes of signing in.",
+        ]
+      : copy[state.step];
   const index =
     state.step === "confirm" ? 1 : Number(state.step === "codes") * 2;
   return (
@@ -324,7 +381,11 @@ function EntryScreen({
           <h1 tabIndex={-1}>{title}</h1>
           <p>{intro}</p>
           {state.step === "login" && state.expired && (
-            <p role="alert">Your session has ended. Please sign in again.</p>
+            <p role="alert">
+              {state.expired === "offline"
+                ? "Signed out locally. Loopwell could not confirm server sign-out. When connected, sign in and revoke the previous session."
+                : "Your session has ended. Please sign in again."}
+            </p>
           )}
           {state.step === "codes" ? (
             <Backup
@@ -357,11 +418,19 @@ function App() {
     if (state.revision) document.querySelector("h1")?.focus();
   }, [state.revision]);
   const exit = useCallback(
-    (expired = false) => dispatch({ type: "logout", expired }),
+    (expired: boolean | "offline" = false) =>
+      dispatch({ type: "logout", expired }),
     [state.revision],
   );
   if (state.step === "ready")
-    return <Workspace token={state.token} exit={exit} />;
+    return (
+      <Workspace
+        account={state.account}
+        token={state.token}
+        exit={exit}
+        replace={(pending) => dispatch({ type: "replace", pending })}
+      />
+    );
   return <EntryScreen key={state.revision} state={state} dispatch={dispatch} />;
 }
 createRoot(document.getElementById("root")!).render(<App />);

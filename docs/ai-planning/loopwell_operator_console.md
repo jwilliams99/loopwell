@@ -151,12 +151,17 @@ of untrusted connections. Hosted Python coverage reached 93%.
 Rechecked the gates at `edcf957`. The operator approved a light,
 high-contrast, deep blue console with guided setup and monitoring first.
 Use the existing HTTPS origin, access policy and snapshot contract.
-The first browser bundle needs its own locked build and browser checks.
+OPS-6 passed all ten hosted checks, 207 Python tests and two transition
+tests. Independent design and implementation reviews led to clearer
+recovery instructions, expiry handling and single-line recovery codes.
+Chrome passed the 1280 px and 375 px setup, keyboard, MFA, sign-in,
+settings preview, recovery and origin-isolation flows. The test transport
+pinned the fixture certificate. Browser trust setup remains for OPS-8.
 
 | Unit | Status | Scope and acceptance | Required validation |
 |---|---|---|---|
-| [OPS-6](https://github.com/jwilliams99/loopwell/pull/46) | 🔎 Under Review | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
-| OPS-7 | ⛔ Blocked by OPS-6 | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
+| [OPS-6](https://github.com/jwilliams99/loopwell/pull/46) | ✅ Complete | Confirm the UI brief in root `PRODUCT.md` and `DESIGN.md`. Package the local React, TypeScript and Vite wizard, sign-in and recovery flows. Add locked frontend build, lint, formatting, type, component, browser and dependency gates. | Verify offline loading and setup parity with the CLI. Check keyboard, focus, reduced motion, desktop and phone layouts, accessible error recovery, two-origin isolation and absence of credentials from browser storage and logs. |
+| [OPS-7](https://github.com/jwilliams99/loopwell/pull/48) | 🔎 Under Review | Add live overview, role-specific trends, access management and audit views. Show missing, stale, failed and restarting sources distinctly. Never show a missing count as zero. | Replay labelled events in a browser. Compare views by role with API results. Test revocation mid-session, lost connectivity, stale data, re-enrolment and recovery. Review accessibility, visual hierarchy and responsive behaviour for both UI units. |
 | OPS-8 | ⛔ Blocked by OPS-7 | Finish offline packaging, setup instructions, upgrade and rollback evidence. Time three clean guided installations. Verify one complete CLI installation and one upgrade from v0.1. | Record each time, prerequisites and any interventions. Target a median of five minutes or less from launch to first visible sealed request, including trust setup, administrator enrolment and MFA. Test offline operation, backup, restore, resource use and dependency inventories on Linux ARM64 and AMD64. Restore a backup predating an account disablement, role removal and MFA replacement. Prove all three stay revoked. Identify emulation. |
 
 ## Verification and rollback

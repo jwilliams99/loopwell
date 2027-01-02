@@ -1,0 +1,361 @@
+.workspace {
+  background: #f4f7fc;
+  min-height: 100svh;
+}
+.frame {
+  max-width: 1190px;
+  width: 89%;
+  margin: auto;
+}
+.workspace header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.workspace .brand svg {
+  color: var(--blue);
+}
+.workspace .brand {
+  font-size: 1.45rem;
+}
+.workspace header .frame:first-child {
+  min-height: 78px;
+}
+.between,
+.byline,
+.workspace nav,
+.history {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.between {
+  justify-content: space-between;
+}
+.byline {
+  color: var(--muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.byline button {
+  padding: 0 12px;
+}
+.workspace nav {
+  gap: 0 30px;
+}
+.workspace nav button {
+  padding: 12px 0 14px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.workspace nav [aria-current] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.workspace main {
+  padding-block: 36px 50px;
+}
+.workspace h1 {
+  font-size: 2.05rem;
+  margin-bottom: 14px;
+}
+.workspace h1:focus-visible {
+  outline-offset: 5px;
+}
+.workspace section,
+.totals {
+  padding: 24px 28px;
+  margin: 20px 0;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.workspace section section {
+  padding: 22px 0;
+  border-radius: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+.workspace h2,
+.workspace b,
+.workspace span,
+.workspace code {
+  overflow-wrap: anywhere;
+}
+.workspace .health {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff3ee;
+  border-color: #edc7c3;
+  color: #93190a;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.health > div:last-child {
+  display: grid;
+  gap: 3px;
+  font-size: 0.91rem;
+}
+.health p {
+  margin-top: 4px;
+  color: inherit;
+}
+.health h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.14rem;
+}
+.health h2:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.workspace .live {
+  background: #e6f7f1;
+  border-color: #b5e3d5;
+  color: #065842;
+}
+.workspace .stale,
+.workspace .restarted,
+.workspace .missing {
+  background: #fff7df;
+  border-color: #f2dc94;
+  color: #744700;
+}
+.totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.totals > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 28px;
+}
+.workspace dt,
+.axis,
+.history,
+.note {
+  font-size: 0.93rem;
+  color: var(--muted);
+}
+.workspace dd {
+  margin: 0;
+  font-weight: 600;
+}
+.totals dd {
+  font-size: clamp(1.4rem, 2.3vw, 2rem);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.panels {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.9fr) minmax(315px, 1fr);
+}
+.panels section {
+  margin: 0;
+}
+.plot p {
+  font-size: 0.93rem;
+}
+.plot svg {
+  height: 180px;
+  width: 100%;
+  margin-top: 18px;
+}
+.axis {
+  font-size: 0.83rem;
+}
+summary {
+  color: var(--blue);
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+}
+details {
+  margin: 10px 0 -14px;
+}
+table {
+  width: 100%;
+  text-align: left;
+}
+tr {
+  contain-intrinsic-size: auto 64px;
+}
+th,
+td {
+  padding: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.classes dl {
+  margin: 18px 0 0;
+}
+.classes dl > div {
+  padding: 15px 0;
+}
+.classes dt span {
+  display: inline-block;
+  width: 42px;
+  font-weight: 600;
+  color: #152e55;
+}
+.classes dl > div + div,
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.note {
+  margin-top: 22px;
+}
+.tools button {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 8px 15px;
+}
+.tools button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.tools button[aria-pressed="true"] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+.tools button:last-child {
+  margin-left: 12px;
+  border-radius: 7px;
+}
+.workspace form {
+  max-width: 480px;
+}
+.workspace .invite form,
+.manage form {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  max-width: none;
+}
+.invite form label,
+.manage form label {
+  flex: 1;
+  min-width: 160px;
+}
+.workspace form + p {
+  margin-top: 26px;
+}
+.workspace code {
+  display: inline-block;
+  margin-right: 18px;
+}
+.workspace .row {
+  padding: 14px 0;
+}
+.workspace .history {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1.4fr 0.6fr;
+  contain-intrinsic-size: auto 64px;
+}
+.history b {
+  color: #101e39;
+}
+.allowed {
+  color: #08614c;
+}
+.danger {
+  color: #9f201a;
+}
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -120px;
+  padding: 16px;
+  background: white;
+  z-index: 2;
+}
+.skip:focus {
+  top: 12px;
+}
+@media (max-width: 900px) {
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  .workspace .history {
+    grid-template-columns: 1fr 1fr;
+  }
+  .totals {
+    grid-template-columns: 1fr;
+  }
+  .totals > div + div {
+    padding-left: 0;
+    border-left: none;
+  }
+  .totals > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .totals dd {
+    font-size: 1.2rem;
+  }
+}
+@media (max-width: 650px) {
+  .frame {
+    width: 91%;
+  }
+  .workspace header .frame:first-child {
+    gap: 0;
+    padding: 12px 0;
+  }
+  .byline {
+    gap: 6px;
+  }
+  .byline span {
+    max-width: 110px;
+    font-size: 0.8rem;
+  }
+  .byline button {
+    padding: 0;
+  }
+  .workspace .brand {
+    font-size: 1.17rem;
+    gap: 5px;
+  }
+  .workspace nav {
+    gap: 0 14px;
+  }
+  .workspace nav button {
+    font-size: 0.875rem;
+    padding: 8px 0;
+  }
+  .workspace section,
+  .workspace .totals {
+    padding: 18px;
+    margin: 14px 0;
+  }
+  .workspace main {
+    padding-top: 22px;
+  }
+  .workspace .totals {
+    gap: 10px;
+  }
+  .tools button {
+    padding: 8px 13px;
+  }
+  .tools button:last-child {
+    margin-left: 8px;
+  }
+  .workspace .history {
+    gap: 8px;
+    font-size: 0.84rem;
+  }
+}
+
+.history:nth-child(n + 51) {
+  content-visibility: auto;
+}
